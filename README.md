@@ -67,3 +67,12 @@ login), never by copying files.
 
 After `install.ps1`, **restart Windows Terminal** so the new user environment
 (PATH, `GHIDRA_INSTALL_DIR`) is inherited by new shells.
+
+## Also here
+
+| Folder | What |
+|---|---|
+| `terminal-config/` | Minimal PowerShell terminal setup script |
+| `windows-terminal/` | Windows Terminal settings (UltraDark-inspired) |
+| `.arch/` | Arch Linux dotfiles (Hyprland, waybar, ghostty, wofi) |
+
