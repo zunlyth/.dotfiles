@@ -9,6 +9,10 @@ hosts.yml
 *.tmp
 *.log
 
+# machine state written by telemetry/Apply.ps1 (kept in %LOCALAPPDATA%, never here)
+backup.json
+backup.reverted-*.json
+
 # harness / editor state
 sessions/
 storages/
