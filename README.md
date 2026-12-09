@@ -46,6 +46,7 @@ you can also ask it for extra tools later (`add-tool`). Details: [`AGENTS.md`](A
 |---|---|
 | A guided choice of theme, fonts, tools | `.\setup.ps1 custom` (`./setup.sh custom` on Linux) |
 | The recommended set, no questions about what | `.\setup.ps1 default` |
+| Apps like VS Code, Raycast or zsh | `.\setup.ps1 custom --packages vscode,raycast --theme none --fonts none --tools none --yes` (uses winget on Windows, apt/pacman/dnf/flatpak on Linux, brew on macOS) |
 | To see what exists and what is installed | `.\setup.ps1 list` (add `--json` for agents) |
 | Offline / from a USB stick | set `DOTFILES_LOCAL=<folder>` before `get.ps1` / `get.sh` |
 | A reproducible install | set `DOTFILES_REF=<tag or commit>` before `get.ps1` / `get.sh` (default is `main`) |
@@ -93,8 +94,10 @@ replaced is backed up under `%LOCALAPPDATA%\dotfiles-backups\<time>` (Windows) o
 | `bootstrap/mise.ps1` | — | Install mise from the official release, SHA-256 verified |
 | `bootstrap/install-tools.ps1` | — | `mise install`, reshim, user env vars |
 | `bootstrap/bootstrap.sh` | `~/.config/mise`, `~/.gitconfig`, `~/.config/gh` (symlinks), `~/.bashrc`/`~/.zshrc` | Linux/WSL counterpart of `install.ps1`; `--dry-run` first |
-| `starship/starship.toml` | `~/.config/starship.toml` (Linux/WSL, via `bootstrap.sh`) | starship prompt, grabbed from the WSL setup |
-| `vscode/vscode-profile.code-profile` | import via *Profiles: Import Profile* (no sign-in needed) | Slim VS Code profile: settings, keybindings, snippets, extensions. Regenerate with `python vscode/export-profile.py` |
+| `starship/starship.toml` | `~/.config/starship.toml` (Linux, via `bootstrap.sh`) | Rose Pine prompt (the Stellar preset, credited in the file); needs a Nerd Font |
+| `packages.toml` | installed by `setup.py` | Apps for the system package manager (winget / apt / pacman / dnf / flatpak / brew): VS Code, Windows Terminal, Raycast, zsh, ... |
+| `raycast/` | — | Installing Raycast, moving its settings (`.rayconfig`, kept out of this public repo) and versioning script commands |
+| `vscode/` | `vscode-profile.code-profile` imports via *Profiles: Import Profile* (no sign-in) | Slim VS Code profile plus the same data as readable files (`settings.json`, `keybindings.json`, `extensions.txt`, `snippets/`). Regenerate with `python vscode/export-profile.py`; see `vscode/README.md` |
 | `windows-terminal/settings.json` | Windows Terminal `settings.json` (via `terminal-config/psprofile.ps1`) | UltraDark look, CaskaydiaCove Nerd Font Mono, pane keybinds |
 | `terminal-config/psprofile.ps1` | — | Merges the Windows Terminal theme (backed up first) and installs Terminal-Icons; leaves your PowerShell profile alone |
 | `linux/ghostty/config`, `linux/ultradark.sh` | `~/.config/ghostty/config`; sourced from `~/.bashrc`/`~/.zshrc` | Same UltraDark look on any Linux (Ghostty, or an OSC palette for default terminals) |
@@ -151,6 +154,8 @@ Tools needs an elevated install; mise cannot do it).
 ./bootstrap/bootstrap.sh             # symlink configs, activate mise in bash/zsh
 ./bootstrap/bootstrap.sh --install   # ...then mise install
 ```
+
+`bootstrap.sh` also sets up **zsh** when it is installed: autosuggestions (a grey suggestion from your history, accepted with Right arrow or Ctrl+Space) and syntax highlighting, cloned into `~/.local/share/zsh/plugins` and sourced from `~/.zshrc`. Install zsh itself with `./setup.sh custom --packages zsh --yes`. (In PowerShell the equivalent is already on: PSReadLine predictions.)
 
 Windows-only tools in `mise/config.toml` carry `os = ["windows"]`, so the same file works everywhere. `dev` jumps to `/opt` on Linux and `~/code` elsewhere: a `[shell_alias]` in mise for bash/zsh/fish, a function in the PowerShell profile (mise emits no aliases for pwsh).
 

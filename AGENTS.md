@@ -18,7 +18,7 @@ This repo can set up a machine (Windows, Linux, macOS) with one tool: `setup.py`
    recommended setup, use **default mode** and skip to step 3.
 3. **Plan** - run the matching command with `--dry-run --json` and show the plan in plain words.
    - default mode: `python setup.py default --dry-run --json`
-   - custom mode:  `python setup.py custom --theme <id|none> --apps <ids> --fonts <ids> --tools <ids> --add-tools <names> --dry-run --json`
+   - custom mode:  `python setup.py custom --theme <id|none> --apps <ids> --fonts <ids> --packages <ids> --tools <ids> --add-tools <names> --dry-run --json`
 4. **Get a clear yes** from the user for that exact plan.
 5. **Apply** - run the same command with `--yes` instead of `--dry-run`. Every action ends as
    `ok`, `skipped` (something it needs is missing - the message includes the fix, e.g. "Windows
@@ -42,6 +42,11 @@ refuses to apply (exit code 3), so a forgotten confirmation is safe.
   `hyprland`, `hyprlock`, `waybar`, `wofi`. Each has an `os` list in `list --json`; apps not
   available on this OS are skipped with a note. `wired: false` apps (vscode, hyprland, hyprlock,
   waybar, wofi) only get generated files - tell the user the `next` line printed for each.
+- **packages** (`packages.toml`): apps for the system package manager - `vscode`, `windows-terminal`, `raycast`,
+  `git`, `zsh`, `obsidian`, `brave`, `godot`. `setup.py` picks the first manager the OS has (winget; apt, pacman, dnf,
+  zypper, flatpak; brew) and installs through `mise bootstrap packages apply`. Already-installed apps (including
+  Microsoft Store ones) are skipped. A package manager may ask for administrator/sudo rights: tell the user.
+  Flag: `--packages <ids>`. `default` installs only those marked `default_on` for this OS.
 - **fonts** (`themes/fonts.toml`): `caskaydia-cove`, `caskaydia-mono`, `jetbrains-mono`, `0xproto`.
   Downloaded from the Nerd Fonts release and SHA-256 verified (`--no-verify` only if the user asks).
   Installed per user (no admin). Already-installed fonts are skipped.
