@@ -30,6 +30,12 @@ winget      = "Raycast.Raycast"
 brew-cask   = "raycast"
 default_on  = ["windows", "macos"]
 
+[handy]
+name        = "Handy (free, offline speech-to-text)"
+winget      = "cjpais.Handy"
+choco       = "handy"
+default_on  = ["windows"]
+
 [git]
 name        = "git"
 apt         = "git"
