@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Blocks a commit that stages personal data (emails, profile dumps, tokens, a git identity).
+# Turn it on once per clone:   git config core.hooksPath .githooks
+set -e
+ROOT="$(git rev-parse --show-toplevel)"
+PY="$(command -v python3 || command -v python || true)"
+if [ -z "$PY" ]; then
+  echo "pre-commit: no Python found, skipping the privacy check (CI will still run it)." >&2
+  exit 0
+fi
+exec "$PY" "$ROOT/scripts/check-privacy.py" --staged

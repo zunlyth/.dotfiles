@@ -1,0 +1,73 @@
+name: checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  privacy:
+    name: no personal data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/check-privacy.py
+
+  themes:
+    name: themes render and match
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: UltraDark must equal windows-terminal/settings.json and herdr/config.toml
+        run: python themes/render.py --check
+      - name: every theme renders for every app
+        run: |
+          for t in ultradark softblue tokyonight; do
+            python themes/render.py "$t" all > /dev/null
+          done
+
+  installer:
+    name: setup.py on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: catalog is valid JSON
+        run: python setup.py list --json
+      - name: default plan builds
+        run: python setup.py default --dry-run --json
+      - name: doctor runs (missing optional tools are reported, not a failure)
+        run: python setup.py doctor --json
+        continue-on-error: true
+      - name: apply into a throwaway folder
+        shell: bash
+        run: python setup.py --sandbox "${{ runner.temp }}/sandbox" custom --theme tokyonight --apps herdr,vscode,osc-shell --fonts none --tools none --yes
+
+  scripts:
+    name: shell and PowerShell scripts parse
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bash syntax
+        run: for f in get.sh setup.sh bootstrap/bootstrap.sh linux/ultradark.sh .githooks/pre-commit; do bash -n "$f"; done
+      - name: PowerShell syntax
+        shell: pwsh
+        run: |
+          $bad = 0
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $errs = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$errs)
+            if ($errs) { $bad++; $errs | ForEach-Object { Write-Host "$($_.Extent.File):$($_.Extent.StartLineNumber) $($_.Message)" } }
+          }
+          if ($bad) { exit 1 }

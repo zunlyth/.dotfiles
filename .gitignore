@@ -27,3 +27,6 @@ __pycache__/
 Preferences
 Secure Preferences
 Local State
+
+# your private word list for scripts/check-privacy.py (never committed)
+.privacy-denylist
