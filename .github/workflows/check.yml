@@ -27,8 +27,8 @@ jobs:
         run: python themes/render.py --check
       - name: every theme renders for every app
         run: |
-          for t in ultradark softblue tokyonight; do
-            python themes/render.py "$t" all > /dev/null
+          for d in themes/*/; do
+            python themes/render.py "$(basename "$d")" all > /dev/null
           done
 
   installer:

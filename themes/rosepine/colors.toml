@@ -1,0 +1,32 @@
+# Rose Pine - palette from https://rosepinetheme.com (MIT). The terminal colours follow the official
+# Rose Pine terminal themes: black=overlay, red=love, green=pine, yellow=gold, blue=foam, magenta=iris,
+# cyan=rose, white=text. `scope` limits this theme to terminal apps on purpose (setup.py skips the rest).
+# It matches the prompt in starship/starship.toml (same palette; iris is the arrow).
+name = "Rose Pine"
+scope = ["windows-terminal", "ghostty", "herdr", "osc-shell"]
+
+accent = "#c4a7e7"                 # iris
+background = "#191724"             # base
+foreground = "#e0def4"             # text
+cursor = "#e0def4"                 # the official themes use #524f67, which is hard to see on base
+selection_background = "#403d52"   # highlight med
+surface = "#1f1d2e"
+muted = "#6e6a86"
+comment = "#6e6a86"
+
+color0  = "#26233a"   # overlay
+color1  = "#eb6f92"   # love
+color2  = "#31748f"   # pine
+color3  = "#f6c177"   # gold
+color4  = "#9ccfd8"   # foam
+color5  = "#c4a7e7"   # iris
+color6  = "#ebbcba"   # rose
+color7  = "#e0def4"   # text
+color8  = "#6e6a86"   # muted
+color9  = "#eb6f92"
+color10 = "#31748f"
+color11 = "#f6c177"
+color12 = "#9ccfd8"
+color13 = "#c4a7e7"
+color14 = "#ebbcba"
+color15 = "#e0def4"

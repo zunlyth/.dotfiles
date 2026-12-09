@@ -7,6 +7,7 @@ themes/
   ultradark/colors.toml   # Windows Terminal, Ghostty, herdr (default look)
   softblue/colors.toml    # the Arch desktop look (Hyprland, Waybar, Wofi, Hyprlock)
   tokyonight/colors.toml  # Tokyo Night palette (the VS Code theme in use), MIT, credit inside
+  rosepine/colors.toml    # Rose Pine, limited to terminal apps (matches starship/starship.toml)
   fonts.toml              # known Nerd Fonts, their exact family names and where they are used
   render.py               # colors.toml -> Windows Terminal scheme / Ghostty theme / herdr block
 ```

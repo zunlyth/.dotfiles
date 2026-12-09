@@ -789,10 +789,13 @@ def build_plan(sel: dict, env: Env, cat: dict, detect_only: bool, verify: bool):
     for name in sel.get("add_tools", []):
         actions.append(Action("tool", name, f"add {name} to mise/config.toml and install it",
                               (lambda n=name: add_tool(n, "latest", None, False, True))))
+    scope = cat["themes"][tid].get("scope") if tid else None      # some themes are limited to certain apps
     for app in sel["apps"]:
         meta = APPS[app]
         if SYSTEM not in meta["os"]:
             notes.append(f"skip {app}: only on {', '.join(meta['os'])}")
+        elif scope and app not in scope:
+            notes.append(f"skip {app}: the {cat['themes'][tid]['name']} theme is limited to {', '.join(scope)} (its `scope` in colors.toml)")
         elif detect_only and not app_detected(app, env):
             why, fix = APP_HELP[app]
             notes.append(f"skip {app}: {why}. Fix: {fix}")
@@ -858,7 +861,8 @@ def defaults(cat: dict, env: Env) -> dict:
 def list_json(cat: dict, env: Env) -> dict:
     d = defaults(cat, env)
     inst = mise_installed() if not env.sandbox else None
-    themes_j = [{"id": i, "name": t["name"], "default": i == d["theme"], "has_unfocused": "unfocused" in t} for i, t in cat["themes"].items()]
+    themes_j = [{"id": i, "name": t["name"], "default": i == d["theme"], "has_unfocused": "unfocused" in t,
+                 "scope": t.get("scope")} for i, t in cat["themes"].items()]
     fonts_j = [{"id": i, "family": f["family"], "archive": f["archive"], "default": i in d["fonts"],
                 "installed": font_installed(env, f), "used_by": f.get("used_by", [])} for i, f in cat["fonts"].items()]
     tools_j = [{"id": i, "spec": t["spec"], "os": t["os"], "available_here": SYSTEM in t["os"], "default": i in d["tools"],

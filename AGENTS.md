@@ -37,7 +37,8 @@ refuses to apply (exit code 3), so a forgotten confirmation is safe.
 
 ## Selections
 
-- **themes** (`themes/<id>/colors.toml`): `ultradark`, `softblue`, `tokyonight`. One theme per run, or `none`.
+- **themes** (`themes/<id>/colors.toml`): `ultradark`, `softblue`, `tokyonight`, `rosepine`. One theme per run, or `none`. A theme with a `scope`
+  (rosepine: terminal apps only) is skipped for other apps, with a note.
 - **apps** (where the theme goes): `windows-terminal`, `herdr`, `ghostty`, `osc-shell`, `vscode`,
   `hyprland`, `hyprlock`, `waybar`, `wofi`. Each has an `os` list in `list --json`; apps not
   available on this OS are skipped with a note. `wired: false` apps (vscode, hyprland, hyprlock,
