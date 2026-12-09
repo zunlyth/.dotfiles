@@ -29,7 +29,7 @@ SECRET_PATTERNS = {
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
 }
 FORBIDDEN_FILES = ["Preferences", "Secure Preferences", "Local State", "Login Data", "Cookies", "History",
-                   ".credentials*", "hosts.yml", ".claude.json", "id_rsa*", "id_ed25519*", "*.pem", "*.pfx", ".git-credentials"]
+                   ".credentials*", "hosts.yml", ".claude.json", "id_rsa*", "id_ed25519*", "*.pem", "*.pfx", ".git-credentials", "*.rayconfig"]
 MAX_BYTES = 2_000_000
 
 
