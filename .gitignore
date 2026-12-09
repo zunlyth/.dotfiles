@@ -18,3 +18,7 @@ sessions/
 storages/
 node_modules/
 .vs/
+
+# python bytecode
+__pycache__/
+*.pyc

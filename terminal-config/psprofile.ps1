@@ -1,306 +1,123 @@
-# --- Ensure running as Administrator ---
-Clear-Host
-Write-Host "Welcome to the PowerShell Profile Setup Script!" -ForegroundColor Cyan
-Write-Host "Autocompletions require PowerShell 7 installed!" -ForegroundColor Red
-if (-NOT ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] "Administrator")) {
-    Write-Warning "Please run this script as an Administrator!"
-    break
-}
+#Requires -Version 7
+<#
+.SYNOPSIS
+    Apply the UltraDark Windows Terminal look from this dotfiles repo.
 
-# --- Internet connectivity check ---
-function Test-InternetConnection {
-    try {
-        Test-Connection -ComputerName www.google.com -Count 1 -ErrorAction Stop | Out-Null
-        return $true
-    } catch {
-        Write-Warning "Internet connection is required but not available."
-        return $false
+.DESCRIPTION
+    1. Installs the Terminal-Icons module (CurrentUser scope) if missing.
+    2. Merges windows-terminal/settings.json into Windows Terminal's settings:
+         - schemes     : UltraDark + UltraDark (Unfocused) added/updated by name
+         - profiles.defaults, actions, keybindings and the other top-level options
+           are taken from the repo
+         - profiles.list and defaultProfile stay the machine's own (GUIDs differ)
+       If Windows Terminal has no settings yet, the repo file is copied as-is.
+       The previous settings.json is always backed up next to it first.
+
+    It does NOT touch your PowerShell profile. Prompt features (PSReadLine
+    predictions/colors, Terminal-Icons import, ll/la/uptime, telemetry opt-out) now
+    live in powershell/Microsoft.PowerShell_profile.ps1, applied by ..\install.ps1.
+
+    The font is CaskaydiaCove Nerd Font Mono. Install it from
+    https://github.com/ryanoasis/nerd-fonts/releases (CascadiaCode.zip), otherwise
+    Windows Terminal falls back to a default font.
+
+.PARAMETER SkipIcons
+    Do not install Terminal-Icons.
+
+.PARAMETER SkipTheme
+    Do not touch Windows Terminal settings.
+
+.PARAMETER SettingsPath
+    Target settings.json (default: auto-detected Windows Terminal / Preview).
+
+.PARAMETER ThemeSource
+    Source settings file or URL (default: ..\windows-terminal\settings.json next to
+    this script, else the copy in github.com/zunlyth/dotfiles).
+
+.EXAMPLE
+    .\terminal-config\psprofile.ps1
+    irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/terminal-config/psprofile.ps1 | iex
+#>
+[CmdletBinding()]
+param(
+    [switch]$SkipIcons,
+    [switch]$SkipTheme,
+    [string]$SettingsPath,
+    [string]$ThemeSource
+)
+
+$ErrorActionPreference = 'Stop'
+$rawBase = 'https://raw.githubusercontent.com/zunlyth/dotfiles/main'
+
+# --- Terminal-Icons ----------------------------------------------------------
+if (-not $SkipIcons) {
+    if (Get-Module -ListAvailable -Name Terminal-Icons) {
+        Write-Host '  ok         Terminal-Icons already installed'
+    } else {
+        Write-Host '  installing Terminal-Icons...'
+        Install-Module -Name Terminal-Icons -Repository PSGallery -Scope CurrentUser -Force
+        Write-Host '  installed  Terminal-Icons'
     }
 }
-if (-not (Test-InternetConnection)) { break }
 
-# --- Arrow key choice function ---
-function Show-InlineChoice {
-    param(
-        [string]$Title,
-        [string[]]$Options,
-        [int]$DefaultIndex = 0
+if ($SkipTheme) { return }
+
+# --- Locate source theme -----------------------------------------------------
+if (-not $ThemeSource) {
+    $local = if ($PSScriptRoot) { Join-Path $PSScriptRoot '..\windows-terminal\settings.json' } else { $null }
+    $ThemeSource = if ($local -and (Test-Path $local)) { (Resolve-Path $local).Path }
+                   else { "$rawBase/windows-terminal/settings.json" }
+}
+$sourceText = if ($ThemeSource -match '^https?://') {
+    (Invoke-WebRequest -Uri $ThemeSource -UseBasicParsing).Content
+} else {
+    Get-Content -Path $ThemeSource -Raw
+}
+$source = $sourceText | ConvertFrom-Json     # pwsh 7 accepts the // comments
+
+# --- Locate target settings.json ---------------------------------------------
+if (-not $SettingsPath) {
+    $candidates = @(
+        "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json",
+        "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json",
+        "$env:LOCALAPPDATA\Microsoft\Windows Terminal\settings.json"
     )
-    
-    $index = $DefaultIndex
-    $key = $null
-
-    # ANSI escape codes
-    $ESC = [char]27
-    $UNDERLINE_ON = "$ESC[4m"
-    $UNDERLINE_OFF = "$ESC[24m"
-    $CYAN = "$ESC[36m"
-    $RESET = "$ESC[0m"
-    
-    # Store initial cursor position
-    $initialPos = $Host.UI.RawUI.CursorPosition
-    
-    # Function to draw the prompt and options
-    function Draw-Prompt {
-        param($currentIndex)
-        
-        # Move cursor to start of line
-        $Host.UI.RawUI.CursorPosition = $initialPos
-        
-        # Clear the line by writing spaces
-        $lineLength = $Title.Length + ($Options | ForEach-Object { $_.Length + 3 } | Measure-Object -Sum).Sum
-        Write-Host (" " * [Math]::Min($lineLength + 10, $Host.UI.RawUI.WindowSize.Width - $initialPos.X)) -NoNewline
-        
-        # Reset cursor to start of line
-        $Host.UI.RawUI.CursorPosition = $initialPos
-        
-        # Write the title
-        Write-Host "$Title " -NoNewline
-        
-        # Write the options
-        for ($i = 0; $i -lt $Options.Length; $i++) {
-            if ($i -eq $currentIndex) {
-                Write-Host "${CYAN}${UNDERLINE_ON}$($Options[$i])${RESET}" -NoNewline
-            } else {
-                Write-Host $Options[$i] -NoNewline
-            }
-            if ($i -lt $Options.Length - 1) { 
-                Write-Host " / " -NoNewline 
-            }
-        }
-    }
-    
-    # Initial draw
-    Draw-Prompt $index
-    
-    # Main input loop
-    do {
-        $key = $Host.UI.RawUI.ReadKey("NoEcho,IncludeKeyDown")
-        
-        switch ($key.VirtualKeyCode) {
-            37 { # Left Arrow
-                if ($index -gt 0) { 
-                    $index-- 
-                    Draw-Prompt $index
-                }
-            }
-            39 { # Right Arrow
-                if ($index -lt $Options.Length - 1) { 
-                    $index++ 
-                    Draw-Prompt $index
-                }
-            }
-            38 { # Up Arrow (treat as left)
-                if ($index -gt 0) { 
-                    $index-- 
-                    Draw-Prompt $index
-                }
-            }
-            40 { # Down Arrow (treat as right)
-                if ($index -lt $Options.Length - 1) { 
-                    $index++ 
-                    Draw-Prompt $index
-                }
-            }
-            13 { # Enter
-                # Final draw to show selected option
-                Draw-Prompt $index
-                Write-Host "" # Move to next line
-                return $Options[$index]
-            }
-            27 { # Escape (optional - exit without selection)
-                Write-Host "" # Move to next line
-                return $null
-            }
-        }
-    } while ($true)
-}
-
-# === User Configuration Prompts ===
-$profileName = Read-Host "Name for the profile? (default: psprofile.ps1)"
-if ([string]::IsNullOrWhiteSpace($profileName)) {
-    $profileName = "psprofile.ps1"
-}
-
-Write-Host " " -ForegroundColor Red
-Write-Host "Would you like..." -ForegroundColor Red
-$installIcons = Show-InlineChoice "Terminal-Icons module?" @("Yes", "No")
-$enablePSReadLine = Show-InlineChoice "Terminal predictions? (PowerShell 7 required)" @("Yes", "No")
-$disableTelemetry = Show-InlineChoice "Disable PowerShell telemetry?" @("Yes", "No")
-$enableCommands = Show-InlineChoice "Enable UNIX commands?" @("Yes", "No")
-$enableCustomTheme = Show-InlineChoice "Apply a custom Windows Terminal theme?" @("Yes", "No")
-
-# === Profile Setup ===
-if (!(Test-Path -Path $PROFILE -PathType Leaf)) {
-    $profileDir = Split-Path $PROFILE
-    if (!(Test-Path $profileDir)) {
-        New-Item -Path $profileDir -ItemType Directory | Out-Null
-    }
-    Write-Host "Profile directory created at [$profileDir]" -ForegroundColor Green
-} else {
-    $backupPath = Join-Path (Split-Path $PROFILE) "${profileName}_backup.ps1"
-    Copy-Item -Path $PROFILE -Destination $backupPath -Force
-    Write-Host "Old profile backed up to [$backupPath]" -ForegroundColor Yellow
-}
-
-# === Handle Terminal-Icons Installation ===
-if ($installIcons -eq "Yes") {
-    try {
-        Write-Host "Installing Terminal-Icons..." -ForegroundColor Cyan
-        Install-Module -Name Terminal-Icons -Repository PSGallery -Force -Scope CurrentUser -ErrorAction Stop
-        Import-Module -Name Terminal-Icons -Force
-        Write-Host "Terminal-Icons installed and loaded successfully!" -ForegroundColor Green
-    } catch {
-        Write-Warning "Failed to install Terminal-Icons: $_"
+    $SettingsPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $SettingsPath) {
+        Write-Warning 'Windows Terminal settings.json not found - open Windows Terminal once, then re-run.'
+        return
     }
 }
 
-# === Build Profile Content ===
-$customProfile = @()
-
-# Header
-$customProfile += "# PowerShell Profile: $profileName"
-$customProfile += "# Generated on $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
-$customProfile += ""
-
-# Terminal Icons
-if ($installIcons -eq "Yes") {
-    $customProfile += "# === Terminal Icons ==="
-    $customProfile += "try {"
-    $customProfile += "    Import-Module -Name Terminal-Icons -Force -ErrorAction SilentlyContinue"
-    $customProfile += "} catch {"
-    $customProfile += "    Write-Warning 'Failed to load Terminal-Icons'"
-    $customProfile += "}"
-    $customProfile += ""
+if (-not (Test-Path $SettingsPath)) {
+    New-Item -ItemType Directory -Force -Path (Split-Path $SettingsPath -Parent) | Out-Null
+    Set-Content -Path $SettingsPath -Value $sourceText -Encoding utf8NoBOM
+    Write-Host "  installed  Windows Terminal settings (fresh copy) -> $SettingsPath"
+    return
 }
 
-# === PSReadLine Configuration ===
-if ($enablePSReadLine -eq "Yes") {
-    # Check if PowerShell version is 7 or higher
-    if ($PSVersionTable.PSVersion.Major -lt 7) {
-        Write-Warning "PSReadLine configuration skipped: PowerShell version $($PSVersionTable.PSVersion) is below 7."
-    }
-    else {
-        try {
-            # Try to import available version
-            Import-Module PSReadLine -ErrorAction Stop
+# --- Merge into the existing settings ----------------------------------------
+$backup = "$SettingsPath.bak-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+Copy-Item $SettingsPath $backup
+Write-Host "  backed up  $backup"
 
-            # Basic settings (available in all versions)
-            Set-PSReadLineOption -EditMode Windows
-            Set-PSReadLineOption -BellStyle None
+$target = Get-Content -Path $SettingsPath -Raw | ConvertFrom-Json
 
-            # Version-specific features
-            $psrlVersion = (Get-Module PSReadLine).Version
-            if ($psrlVersion -ge [version]"2.1.0") {
-                Set-PSReadLineOption -PredictionSource HistoryAndPlugin
-                Set-PSReadLineOption -PredictionViewStyle ListView
-                Write-Host "PSReadLine prediction features enabled" -ForegroundColor Green
-            }
-            else {
-                Write-Host "PSReadLine $psrlVersion - Prediction features require v2.1.0+" -ForegroundColor Yellow
-            }
-
-            # Color settings (available in v2.0.0+)
-            if ($psrlVersion -ge [version]"2.0.0") {
-                Set-PSReadLineOption -Colors @{
-                    Command    = 'Yellow'
-                    Parameter  = 'Green'
-                    String     = 'Magenta'
-                    Operator   = 'Cyan'
-                    Variable   = 'White'
-                    Number     = 'Blue'
-                    Type       = 'Gray'
-                    Comment    = 'DarkGreen'
-                    Keyword    = 'DarkCyan'
-                    Error      = 'Red'
-                }
-                Write-Host "PSReadLine color settings applied" -ForegroundColor Green
-            }
-        }
-        catch {
-            Write-Warning "PSReadLine not available: $($_.Exception.Message)"
-        }
-    }
+# schemes: add or replace by name, keep the user's other schemes
+$schemes = @($target.schemes)
+foreach ($s in $source.schemes) {
+    $schemes = @($schemes | Where-Object { $_.name -ne $s.name }) + $s
 }
+$target | Add-Member -NotePropertyName schemes -NotePropertyValue $schemes -Force
 
-# Telemetry Opt-out
-if ($disableTelemetry -eq "Yes") {
-    $customProfile += "# === Disable Telemetry ==="
-    $customProfile += '$env:POWERSHELL_TELEMETRY_OPTOUT = "1"'
+# everything except machine-specific keys comes from the repo
+$skip = '$help', '$schema', 'profiles', 'schemes', 'defaultProfile'
+foreach ($p in $source.PSObject.Properties) {
+    if ($p.Name -in $skip) { continue }
+    $target | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value -Force
 }
+$target.profiles | Add-Member -NotePropertyName defaults -NotePropertyValue $source.profiles.defaults -Force
 
-# Custom Commands
-if ($enableCommands -eq "Yes") {
-    $customProfile += "# === UNIX-like Commands ==="
-    $customProfile += "function ll { Get-ChildItem -Force | Format-Table -AutoSize }"
-    $customProfile += "function la { Get-ChildItem | Format-Table -AutoSize }"
-    $customProfile += "function ls { Get-ChildItem }"
-    $customProfile += "function grep(`$regex, `$dir) {"
-    $customProfile += "    if (`$dir) {"
-    $customProfile += "        Get-ChildItem `$dir -Recurse | Select-String `$regex"
-    $customProfile += "    } else {"
-    $customProfile += "        `$input | Select-String `$regex"
-    $customProfile += "    }"
-    $customProfile += "}"
-    $customProfile += "function head { param([string]`$Path, [int]`$n=10) Get-Content `$Path -Head `$n }"
-    $customProfile += "function tail { param([string]`$Path, [int]`$n=10, [switch]`$f=`$false) Get-Content `$Path -Tail `$n -Wait:`$f }"
-    $customProfile += "function df { Get-Volume }"
-    $customProfile += "function which(`$name) { Get-Command `$name | Select-Object -ExpandProperty Definition }"
-    $customProfile += "function uptime {"
-    $customProfile += "    if (`$PSVersionTable.PSVersion.Major -ge 6) {"
-    $customProfile += "        (Get-Uptime).ToString()"
-    $customProfile += "    } else {"
-    $customProfile += "        (Get-CimInstance win32_operatingsystem).LastBootUpTime"
-    $customProfile += "    }"
-    $customProfile += "}"
-    $customProfile += ""
-}
-
-# Welcome Message
-# $customProfile += "Clear-Host"
-# $customProfile += "# === Welcome Message ==="
-# $customProfile += "Write-Host 'Custom PowerShell profile loaded successfully!' -ForegroundColor Green"
-# $customProfile += "Write-Host 'Available commands: ll, la, ls, grep, head, tail, df, which, uptime' -ForegroundColor Cyan"
-
-# === Apply Windows Terminal Theme ===
-if ($enableCustomTheme -eq "Yes") {
-    $wtSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
-    if (-not (Test-Path $wtSettings)) {
-        $wtSettings = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"
-    }
-    $themeUrl = "https://raw.githubusercontent.com/0xSlyv/powershell-profile/main/settings.json"
-}
-
-if (Test-Path $wtSettings) {
-    try {
-        Write-Host "Applying Windows Terminal theme..." -ForegroundColor Cyan
-        $settings = Get-Content $wtSettings -Raw | ConvertFrom-Json
-        $response = Invoke-WebRequest -Uri $themeUrl -UseBasicParsing
-        $newScheme = $response.Content | ConvertFrom-Json
-        
-        $existing = $settings.schemes | Where-Object { $_.name -eq $newScheme.name }
-        if ($existing) {
-            $index = $settings.schemes.IndexOf($existing)
-            $settings.schemes[$index] = $newScheme
-            Write-Host "Updated scheme: $($newScheme.name)" -ForegroundColor Yellow
-        } else {
-            $settings.schemes += $newScheme
-            Write-Host "Added scheme: $($newScheme.name)" -ForegroundColor Green
-        }
-        
-        $settings | ConvertTo-Json -Depth 100 | Set-Content $wtSettings -Encoding UTF8
-        Write-Host "Windows Terminal theme applied successfully!" -ForegroundColor Green
-    } catch {
-        Write-Host "Failed to fetch or apply Windows Terminal theme: $_" -ForegroundColor Red
-    }
-} else {
-    Write-Host "Windows Terminal settings.json not found - skipping theme application" -ForegroundColor Yellow
-}
-
-# === Save Profile ===
-$profilePath = $PROFILE.CurrentUserAllHosts
-$customProfile -join "`n" | Set-Content -Path $profilePath -Encoding UTF8
-
-Write-Host "`nProfile configuration completed!" -ForegroundColor Green
-Write-Host "Profile saved to: $profilePath" -ForegroundColor Cyan
-Write-Host "Restart your PowerShell session to see the changes" -ForegroundColor Magenta
+$target | ConvertTo-Json -Depth 100 | Set-Content -Path $SettingsPath -Encoding utf8NoBOM
+Write-Host "  applied    UltraDark theme -> $SettingsPath"
+Write-Host '  Restart Windows Terminal if it was open.'

@@ -17,6 +17,55 @@ if ((Test-Path (Join-Path $MiseBinDir 'mise.exe')) -and ($env:PATH -notlike "*$M
 if (Get-Command mise -ErrorAction SilentlyContinue) {
     (& mise activate pwsh) | Out-String | Invoke-Expression
 }
+
+# `mise activate` strips the shims dir from PATH, leaving only npm.cmd etc.
+# Native (non-shell) programs such as the Laravel CLI can only spawn real .exe
+# files, so they report "npm isn't installed". Re-append the shims as a fallback
+# (at the end, so activated tool paths still win).
+$MiseShimsDir = Join-Path $env:LOCALAPPDATA 'mise\shims'
+if ((Test-Path $MiseShimsDir) -and ($env:PATH -notlike "*$MiseShimsDir*")) {
+    $env:PATH = "$env:PATH;$MiseShimsDir"
+}
+#endregion
+
+#region shortcuts
+# `dev` jumps to the dev root (~/code). Uses $HOME so it works for any user name.
+# mise's [shell_alias] is not supported in PowerShell, so this is a function.
+function dev { Set-Location (Join-Path $HOME 'code') }
+#endregion
+
+#region shell niceties
+# Persistent version of what terminal-config/psprofile.ps1 used to apply for one
+# session only. Deliberately NOT defined here: grep/head/tail/which/df - Git for
+# Windows (via mise) already provides the real ones and functions would shadow them.
+$env:POWERSHELL_TELEMETRY_OPTOUT = '1'
+
+if (Get-Module -ListAvailable -Name Terminal-Icons) {
+    Import-Module Terminal-Icons -ErrorAction SilentlyContinue
+}
+
+if ($Host.Name -eq 'ConsoleHost' -and -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected) {
+    try {
+        Set-PSReadLineOption -EditMode Windows -BellStyle None
+        Set-PSReadLineOption -PredictionSource HistoryAndPlugin -PredictionViewStyle ListView
+        Set-PSReadLineOption -Colors @{
+            Command   = 'Yellow'
+            Parameter = 'Green'
+            String    = 'Magenta'
+            Operator  = 'Cyan'
+            Variable  = 'White'
+            Number    = 'Blue'
+            Type      = 'Gray'
+            Comment   = 'DarkGreen'
+            Keyword   = 'DarkCyan'
+            Error     = 'Red'
+        }
+    } catch { }   # non-interactive or redirected host: skip silently
+}
+
+function ll { Get-ChildItem -Force | Format-Table -AutoSize }
+function la { Get-ChildItem | Format-Table -AutoSize }
+function uptime { (Get-Uptime).ToString() }
 #endregion
 
 #region herdr (auto-launch)

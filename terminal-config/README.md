@@ -1,66 +1,42 @@
-# PowerShell Profile Setup Script
+# terminal-config
 
-> Inspired by [ChrisTitusTech/powershell-profile](https://github.com/ChrisTitusTech/powershell-profile)  
-> Theme used [0xSlyv/powershell-profile](https://github.com/0xSlyv/powershell-profile)
+Applies the UltraDark Windows Terminal setup from this repo.
 
-## Prerequisites
+> Originally based on [ChrisTitusTech/powershell-profile](https://github.com/ChrisTitusTech/powershell-profile).
+> `0xSlyv` was my previous GitHub alias, so the old `0xSlyv/minimal-terminal-config`
+> and `0xSlyv/powershell-profile` repos are now part of this one.
 
-- Windows 10 or 11
-- PowerShell 7+ (for full PSReadLine predictions)
-- Internet connection for module installations and theme download
+## Use
 
----
-
----
-## How to Use
-
-1. Run the following command **as Administrator** with Powershell 7:
 ```powershell
-irm "https://raw.githubusercontent.com/0xSlyv/minimal-terminal-config/refs/heads/main/psprofile.ps1" | iex
+.\terminal-config\psprofile.ps1                 # theme + Terminal-Icons
+.\terminal-config\psprofile.ps1 -SkipIcons      # theme only
+.\terminal-config\psprofile.ps1 -SkipTheme      # Terminal-Icons only
 ```
-2. Follow the interactive prompts to:
-   - Name your profile file
-   - Choose which modules and features to enable
-4. The script will create or backup your profile, install optional modules, configure PSReadLine, and optionally apply your Windows Terminal theme.
-5. Restart your PowerShell session to see the changes.
 
----
+Or straight from GitHub (PowerShell 7):
 
-## Overview
+```powershell
+irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/terminal-config/psprofile.ps1 | iex
+```
 
-This PowerShell script sets up a fully customized PowerShell environment for Windows.  
-It handles profile creation, optional module installations, terminal enhancements, and Windows Terminal theme application.
+What it does to Windows Terminal's `settings.json` (always backed up to `settings.json.bak-<time>` first):
 
-Features include:
+- adds/updates the `UltraDark` and `UltraDark (Unfocused)` schemes (your other schemes stay)
+- takes `profiles.defaults` (CaskaydiaCove Nerd Font Mono, opacity, padding), `actions`, `keybindings` and the other top-level options from [`windows-terminal/settings.json`](../windows-terminal/settings.json)
+- keeps the machine's own `profiles.list` and `defaultProfile` (their GUIDs differ per machine)
+- if Windows Terminal has no settings yet, copies the repo file as-is
 
-- Custom profile creation with backup of existing profiles
-- Terminal-Icons module installation
-- PSReadLine configuration with predictions (PowerShell 7 required)
-- UNIX-like commands (`ll`, `la`, `ls`, `grep`, `head`, `tail`, `df`, `which`, `uptime`)
-- Telemetry opt-out
-- Optional Windows Terminal theme application
-- Interactive arrow-key selection for choices during setup
+## What moved
 
----
+The old script rewrote your PowerShell profile (`profile.ps1`) and applied PSReadLine settings for
+one session only. Those features now live permanently in
+[`powershell/Microsoft.PowerShell_profile.ps1`](../powershell/Microsoft.PowerShell_profile.ps1)
+(installed by `install.ps1`): PSReadLine predictions and colors, Terminal-Icons, telemetry opt-out,
+`ll` / `la` / `uptime`. `grep`, `head`, `tail`, `which` and `df` are not redefined because Git for
+Windows already provides the real ones.
 
+## Font
 
-
-## Current Work-in-Progress Features
-
-The following features are planned or partially implemented:
-
-- CaskadyaCove Nerd Font Mono
-- Auto GitHub login
-- Automatic `mise` installation
-- Auto/select `mise` modules to install
-- Transparent/acrylic Explorer auto install
-- Cleanup commands like `ctt` or Talon selection
-- AutoHotkey keybinds
-- Docker CLI / LazyDocker auto install
-- File manager integration (e.g., Yazi, if possible)
-- FFmpeg installation with shortened TUI commands
-- Preview of changes before applying
-
----
-
-
+**CaskaydiaCove Nerd Font Mono** - get `CascadiaCode.zip` from the
+[Nerd Fonts releases](https://github.com/ryanoasis/nerd-fonts/releases) and install it for your user.

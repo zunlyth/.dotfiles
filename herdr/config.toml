@@ -1,1 +1,21 @@
 onboarding = false
+
+# Everything between the markers is managed by `setup.py` (theme apply). Edit the
+# colours in themes/<name>/colors.toml, not here. `terminal` makes herdr follow the
+# host terminal's ANSI palette; the custom tokens sit on top.
+# >>> theme (setup.py) >>>
+[theme]
+name = "terminal"
+
+[theme.custom]
+panel_bg = "reset"
+sidebar_bg = "#000000"
+active_row_bg = "#2A2A2A"
+selection_bg = "#9584B8"
+accent = "#C992EA"
+red = "#F07178"
+green = "#C3E69B"
+# <<< theme (setup.py) <<<
+
+[ui]
+copy_on_select = true       # same as copyOnSelect in Windows Terminal
