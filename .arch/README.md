@@ -16,7 +16,7 @@ This repository contains carefully curated configurations for a modern Arch Linu
 
 ⇀ **Ghostty** - Personalized for optimal readability.
 
-⇀ **Brave Nightly** - Coonfiguration file for main settings.
+⇀ **Brave Nightly** - browser flags live in [`../browser/flags.txt`](../browser/flags.txt) (the profile itself is not tracked: it holds account data).
 
 ### ➞ Theme Philosophy
 

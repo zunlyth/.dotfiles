@@ -1,0 +1,21 @@
+# Browser flags (experiments) worth turning on. The ids are the ones listed on
+# brave://flags; most also exist on chrome://flags, edge://flags and chromium
+# (the brave-* ones are Brave only). Lines starting with # are kept for reference.
+#
+# To apply one: open brave://flags, search the id, set it to Enabled, relaunch.
+# Launch switches for Chromium-family browsers (for example the Wayland one used by
+# .arch/hypr/hyprland.conf) go in ~/.config/<browser>-flags.conf, one per line,
+# e.g. brave-flags.conf / chromium-flags.conf / chrome-flags.conf:
+#   --ozone-platform=wayland
+#   --enable-features=ParallelDownloading
+
+#brave-ntp-refresh-enabled
+#containers
+#brave-compact-horizontal-tabs
+#brave-vertical-tab-hide-completely
+#brave-vertical-tab-expand-delay
+#brave-ai-chat-allow-private-ips
+#side-panel-resizing
+#enable-parallel-downloading
+#side-by-side
+#bookmarks-tree-view

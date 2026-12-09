@@ -87,6 +87,7 @@ replaced is backed up under `%LOCALAPPDATA%\dotfiles-backups\<time>` (Windows) o
 | `themes/` | — | Shared colour themes (`ultradark`, `softblue`), known fonts (`fonts.toml`) and `render.py`; see `themes/README.md` |
 | `setup.py` (+ `setup.ps1`, `setup.sh`) | themes, fonts, tools | One installer for every OS: `default` or `custom` mode, `--json` for agents; see `AGENTS.md` |
 | `AGENTS.md` | — | Protocol an AI agent follows to ask you what to install and then do it |
+| `browser/flags.txt` | applied by hand in `brave://flags` / `~/.config/<browser>-flags.conf` | Browser experiment flags and launch switches, for any Chromium-family browser |
 | `.arch/` | `~/.config/{hypr,waybar,wofi,ghostty}` | Arch Linux desktop (Hyprland, Waybar, Wofi, Ghostty, Brave Nightly); see `.arch/README.md` |
 | `docs/windows-toolchain.md` | — | Native prerequisites mise cannot provide (MSVC, WebView2, Ghidra, caveats) |
 | `docs/rea-mcp-registration.md` | — | REA MCP registration + tool-catalog sizing notes |
