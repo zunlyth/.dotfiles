@@ -12,6 +12,7 @@ java = "temurin-21"
 maven = "latest"
 node = "24"
 pandoc = "latest"
+powershell = { version = "latest", os = ["windows"] }   # PowerShell 7; setup.py skips it when pwsh is already on PATH
 pnpm = "latest"
 python = "3.12.15"
 rust = "stable"

@@ -13,6 +13,10 @@ Everything an agent needs is machine-readable:
   python setup.py custom ... --dry-run --json       # the exact plan, nothing changed
   python setup.py custom ... --yes                  # apply (only after the user agreed to the plan)
   python setup.py add-tool lazygit --os linux,macos # add a tool to mise/config.toml and install it
+  python setup.py doctor [--json]                   # what is installed / missing (mise, PowerShell 7, Windows Terminal...) and how to fix it
+
+Every run writes a log (dotfiles-logs folder; the path is printed) and ends with a summary of what was
+ok, skipped (something it needs is missing: the fix is shown) or failed (the reason is shown).
 
 Selections are comma lists of ids, or `all`, `none`, `default`.
 Stdlib only, Python 3.11+. Run it with mise's python on a fresh machine:  mise exec python -- python setup.py ...
@@ -31,7 +35,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import traceback
 import tomllib
+import urllib.error
 import urllib.request
 import zipfile
 from datetime import datetime
@@ -59,6 +65,76 @@ def _load_render():
 R = _load_render()
 
 
+# --------------------------------------------------------------------------- logging, skips, friendly errors
+def which(cmd: str):
+    """shutil.which, except commands listed in SETUP_TEST_MISSING (comma list) count as absent (for tests)."""
+    if cmd in os.environ.get("SETUP_TEST_MISSING", "").split(","):
+        return None
+    return shutil.which(cmd)
+
+
+class Skip(Exception):
+    """An action cannot run because something it needs is missing. Reported as skipped (with a fix), not failed."""
+
+    def __init__(self, message: str, fix: str = ""):
+        super().__init__(message)
+        self.message, self.fix = message, fix
+
+
+class Log:
+    """Plain-text run log: timestamps, levels, tracebacks. Kept under dotfiles-logs, newest 20 runs."""
+
+    def __init__(self, path: Path | None = None):
+        self.path, self._f, self.t0 = path, None, datetime.now()
+        if path:
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                self._f = open(path, "a", encoding="utf-8")
+                for old in sorted(path.parent.glob("setup-*.log"))[:-20]:
+                    old.unlink(missing_ok=True)
+            except OSError:
+                self.path, self._f = None, None       # logging must never stop the setup
+
+    def _w(self, level: str, msg: str) -> None:
+        if self._f:
+            self._f.write(f"{datetime.now().isoformat(timespec='seconds')} [{level}] {msg}\n")
+            self._f.flush()
+
+    def info(self, msg): self._w("INFO", msg)
+    def warn(self, msg): self._w("WARN", msg)
+    def error(self, msg): self._w("ERROR", msg)
+
+    def exc(self, msg: str) -> None:
+        self._w("ERROR", msg + "\n" + traceback.format_exc().rstrip())
+
+    def seconds(self) -> float:
+        return (datetime.now() - self.t0).total_seconds()
+
+
+LOG = Log()
+
+
+def explain(e: BaseException) -> str:
+    """One plain sentence for the common failures; the full traceback goes to the log."""
+    if isinstance(e, urllib.error.HTTPError):
+        return f"the download server answered HTTP {e.code} for {e.url}"
+    if isinstance(e, urllib.error.URLError):
+        return f"cannot reach the download server ({getattr(e, 'reason', e)}): check your internet connection, proxy or VPN and re-run"
+    if isinstance(e, TimeoutError):
+        return "the download timed out: check your connection and re-run"
+    if isinstance(e, PermissionError):
+        return f"permission denied for {e.filename or 'a file'}: close the program that uses it, or check the folder permissions"
+    if isinstance(e, json.JSONDecodeError):
+        return f"a settings file is not valid JSON ({e}); the original was left untouched - fix or delete it, then re-run"
+    if isinstance(e, zipfile.BadZipFile):
+        return "the downloaded archive is corrupt; re-run to download it again"
+    if isinstance(e, subprocess.CalledProcessError):
+        return f"a command failed (exit code {e.returncode}): {' '.join(str(c) for c in e.cmd)}"
+    if isinstance(e, FileNotFoundError):
+        return f"a file or program was not found: {e.filename or e}"
+    return str(e) or e.__class__.__name__
+
+
 # --------------------------------------------------------------------------- environment
 class Env:
     """Where things live on this machine. `sandbox` redirects every write under one folder (for tests)."""
@@ -76,6 +152,7 @@ class Env:
         self.xdg = self.home / ".config"
         base = self.localappdata if SYSTEM == "windows" else self.home / ".local" / "state"
         self.backup_dir = base / "dotfiles-backups" / STAMP
+        self.log_dir = base / "dotfiles-logs"
 
     def backup(self, path: Path) -> None:
         flat = re.sub(r"[\\/:*?\"<>|]", "_", str(path))
@@ -129,7 +206,7 @@ def mise_env() -> dict:
 
 
 def mise_installed() -> set[str] | None:
-    if not shutil.which("mise"):
+    if not which("mise"):
         return None
     try:
         r = subprocess.run(["mise", "ls", "--json"], capture_output=True, text=True, env=mise_env(), timeout=60)
@@ -187,38 +264,162 @@ APPS = {
                       desc="xterm OSC palette script sourced by bash/zsh (for terminals without their own theme)"),
     "vscode": dict(os=ALL_OS, default=False, wired=False,
                    desc="VS Code colour-theme extension in ~/.vscode/extensions (then pick it: Preferences: Color Theme)"),
-    "hyprland": dict(os=["linux"], default=False, wired=False,
-                     desc="Hyprland variables file ~/.config/hypr/theme.conf (source it from hyprland.conf)"),
+    "hyprland": dict(os=["linux"], default=False, wired=True,
+                     desc="Hyprland border/shadow colours in ~/.config/hypr/theme.conf (already sourced by .arch/hypr/hyprland.conf; then `hyprctl reload`)"),
     "hyprlock": dict(os=["linux"], default=False, wired=False,
-                     desc="Hyprlock colour variables ~/.config/hypr/hyprlock-theme.conf (replaces the colour block)"),
+                     desc="Hyprlock colour variables ~/.config/hypr/hyprlock-theme.conf (NOT wired: hyprlock.conf keeps its own colours so the lock screen cannot break)"),
     "waybar": dict(os=["linux"], default=False, wired=False,
-                   desc="Waybar @define-color file ~/.config/waybar/theme.css (@import it)"),
+                   desc="Waybar @define-color file ~/.config/waybar/theme.css (NOT wired: the Arch setup takes colours from Omarchy's theme folder)"),
     "wofi": dict(os=["linux"], default=False, wired=False,
-                 desc="Wofi @define-color file ~/.config/wofi/theme.css (@import it)"),
+                 desc="Wofi @define-color file ~/.config/wofi/theme.css (NOT wired: the Arch setup takes colours from Omarchy's theme folder)"),
 }
 
 
 def app_detected(app: str, env: Env) -> bool:
     if app == "windows-terminal":
-        return wt_path(env).exists()
+        return wt_path(env).exists() or bool(which("wt"))
     if app == "herdr":
-        return bool(shutil.which("herdr")) or herdr_path(env).exists()
+        return bool(which("herdr")) or herdr_path(env).exists()
     if app == "ghostty":
-        return bool(shutil.which("ghostty")) or (env.xdg / "ghostty").exists()
+        return bool(which("ghostty")) or (env.xdg / "ghostty").exists()
     if app == "vscode":
-        return bool(shutil.which("code")) or (env.home / ".vscode").exists()
+        return bool(which("code")) or (env.home / ".vscode").exists()
     if app == "osc-shell":
         return any((env.home / f).exists() for f in (".bashrc", ".zshrc"))
     exe = {"hyprland": "Hyprland", "hyprlock": "hyprlock", "waybar": "waybar", "wofi": "wofi"}[app]
     folder = {"hyprland": "hypr", "hyprlock": "hypr", "waybar": "waybar", "wofi": "wofi"}[app]
-    return bool(shutil.which(exe)) or (env.xdg / folder).exists()
+    return bool(which(exe)) or (env.xdg / folder).exists()
+
+
+# --------------------------------------------------------------------------- prerequisites
+# What to tell the user when an app is not there: (why it is missing, how to fix it).
+APP_HELP = {
+    "windows-terminal": ("Windows Terminal is not installed (or has never been opened)",
+                         "install it (Microsoft Store 'Windows Terminal', `winget install --id Microsoft.WindowsTerminal`, "
+                         "or github.com/microsoft/terminal/releases), open it once, then re-run"),
+    "herdr": ("herdr is not installed", "install it with mise: `mise install herdr` (it is in mise/config.toml)"),
+    "ghostty": ("Ghostty is not installed", "install it from your package manager or ghostty.org, then re-run"),
+    "vscode": ("VS Code is not installed (no `code` command and no ~/.vscode)",
+               "install VS Code and make sure `code` is on PATH, then re-run"),
+    "osc-shell": ("no ~/.bashrc or ~/.zshrc exists", "start bash or zsh once so the file exists, then re-run"),
+    "hyprland": ("Hyprland is not installed", "this target is for the Arch desktop; skip it elsewhere"),
+    "hyprlock": ("Hyprlock is not installed", "this target is for the Arch desktop; skip it elsewhere"),
+    "waybar": ("Waybar is not installed", "this target is for the Arch desktop; skip it elsewhere"),
+    "wofi": ("Wofi is not installed", "this target is for the Arch desktop; skip it elsewhere"),
+}
+
+# Tools that may already exist outside mise: skip installing them when the command is on PATH.
+PROVIDES = {"powershell": "pwsh"}
+
+MISE_FIX = {"windows": "run bootstrap\\mise.ps1, or the get.ps1 one-liner from the README",
+            "linux": "run ./bootstrap/bootstrap.sh, or: curl -fsSL https://mise.run | sh",
+            "macos": "run: curl -fsSL https://mise.run | sh"}
+
+
+def _mise_version() -> str:
+    try:
+        r = subprocess.run(["mise", "--version"], capture_output=True, text=True, timeout=20)
+        return (r.stdout or r.stderr).strip().splitlines()[0]
+    except Exception:
+        return ""
+
+
+def check_prereqs(env: Env, need_network: bool = False) -> list[dict]:
+    """Everything the setup depends on, with what a missing one affects and how to fix it."""
+    out: list[dict] = []
+
+    def add(id, title, status, detail, impact="", fix=""):
+        out.append({"id": id, "title": title, "status": status, "detail": detail, "impact": impact, "fix": fix})
+
+    add("python", "Python 3.11+", "ok", f"{sys.version.split()[0]} ({sys.executable})")
+
+    mise = which("mise")
+    if not mise:
+        known = (env.localappdata / "Programs" / "mise" / "bin" / "mise.exe") if SYSTEM == "windows" \
+            else env.home / ".local" / "bin" / "mise"
+        if known.exists():
+            add("mise", "mise", "warn", f"installed at {known} but not on PATH",
+                "tools cannot be installed from this shell", "restart the terminal so the PATH change applies")
+            mise = str(known)
+    if mise and not any(c["id"] == "mise" for c in out):
+        add("mise", "mise", "ok", f"{_mise_version() or 'installed'} ({mise})")
+    elif not mise:
+        add("mise", "mise", "missing", "not found",
+            "tools cannot be installed and Python cannot be fetched through it", MISE_FIX[SYSTEM])
+
+    git = which("git")
+    add("git", "git", "ok" if git else "warn", git or "not found",
+        "" if git else "updating with `git pull` and the git identity step need it", "" if git else
+        ("install it: `mise install github:git-for-windows/git`" if SYSTEM == "windows" else "install git with your package manager"))
+
+    if need_network:
+        try:
+            # a real HTTPS request, so HTTP(S)_PROXY and system proxy settings are honoured like the downloads do
+            urllib.request.urlopen(urllib.request.Request("https://github.com", method="HEAD",
+                                                          headers={"User-Agent": "dotfiles-setup"}), timeout=8).close()
+            add("network", "internet (github.com)", "ok", "reachable")
+        except OSError as e:
+            add("network", "internet (github.com)", "missing", f"cannot connect ({e})",
+                "fonts and tools cannot be downloaded", "check your connection, proxy or VPN, then re-run")
+
+    if SYSTEM == "windows":
+        pwsh = which("pwsh")
+        add("powershell7", "PowerShell 7 (pwsh)", "ok" if pwsh else "missing", pwsh or "not found",
+            "" if pwsh else "your profile (Documents\\PowerShell), psprofile.ps1 and the herdr auto-start need PowerShell 7",
+            "" if pwsh else "`setup default` installs it through mise (tool: powershell); or `winget install --id Microsoft.PowerShell`")
+        wt = which("wt")
+        wt_cfg = wt_path(env)
+        if wt_cfg.exists():
+            add("windows-terminal", "Windows Terminal", "ok", f"settings at {wt_cfg}")
+        elif wt:
+            add("windows-terminal", "Windows Terminal", "warn", "installed but never opened (no settings.json yet)",
+                "the theme will create the settings file", "open Windows Terminal once if you prefer it to create its own defaults first")
+        else:
+            add("windows-terminal", "Windows Terminal", "missing", APP_HELP["windows-terminal"][0],
+                "the Windows Terminal theme step is skipped", APP_HELP["windows-terminal"][1])
+    for app, exe in (("herdr", "herdr"), ("vscode", "code")) + ((("ghostty", "ghostty"),) if SYSTEM != "windows" else ()):
+        found = app_detected(app, env)
+        add(app, {"herdr": "herdr", "vscode": "VS Code", "ghostty": "Ghostty"}[app], "ok" if found else "warn",
+            (which(exe) or "config found") if found else "not found",
+            "" if found else f"the {app} theme step is skipped", "" if found else APP_HELP[app][1])
+    if SYSTEM == "linux" and not which("fc-cache"):
+        add("fc-cache", "fontconfig (fc-cache)", "warn", "not found",
+            "fonts are copied but the font cache is not refreshed", "install fontconfig, or log out and in again")
+    return out
+
+
+def print_prereqs(prereqs: list[dict], only_problems: bool = True) -> None:
+    rows = [p for p in prereqs if p["status"] != "ok"] if only_problems else prereqs
+    if not rows:
+        return
+    print("\nPrerequisites:")
+    for p in rows:
+        mark = {"ok": "ok  ", "warn": "warn", "missing": "MISS"}[p["status"]]
+        print(f"  [{mark}] {p['title']}: {p['detail']}")
+        if p["impact"]:
+            print(f"         affects: {p['impact']}")
+        if p["fix"]:
+            print(f"         fix:     {p['fix']}")
 
 
 # --------------------------------------------------------------------------- theme appliers
+def _wt_repo_font():
+    """The font the repo's windows-terminal/settings.json asks for (profiles.defaults.font)."""
+    try:
+        d = parse_jsonc((REPO / "windows-terminal" / "settings.json").read_text(encoding="utf-8"))
+        return d["profiles"]["defaults"].get("font")
+    except Exception:
+        return None
+
+
 def apply_windows_terminal(env, tid, t):
     schemes = json.loads(R.render_wt(t))
     path = wt_path(env)
-    data = parse_jsonc(path.read_text(encoding="utf-8")) if path.exists() else {}
+    try:
+        data = parse_jsonc(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except json.JSONDecodeError as e:
+        raise Skip(f"{path} is not valid JSON ({e}); it was left untouched",
+                   "open it in Windows Terminal (Ctrl+,) -> Open JSON file, fix the syntax error, then re-run") from e
     before = json.dumps(data, sort_keys=True)
     names = {s["name"] for s in schemes}
     data["schemes"] = [s for s in data.get("schemes", []) if s.get("name") not in names] + schemes
@@ -237,9 +438,18 @@ def apply_windows_terminal(env, tid, t):
             d["unfocusedAppearance"] = ua
         else:
             d.pop("unfocusedAppearance", None)
+    notes = []
+    font = _wt_repo_font()
+    if font and font.get("face"):
+        entry = next((f for f in fonts_catalog()[1].values() if f["family"] == font["face"]), None)
+        if entry is None or font_installed(env, entry):
+            d["font"] = font
+        else:
+            notes.append(f"next       font {font['face']} is not installed, so your current font was kept "
+                         f"(install it: setup.py custom --fonts caskaydia-cove --apps windows-terminal --theme {tid})")
     if json.dumps(data, sort_keys=True) == before:
-        return [f"unchanged  {path}"]
-    return [write_text(env, path, json.dumps(data, indent=4) + "\n")]
+        return [f"unchanged  {path}"] + notes
+    return [write_text(env, path, json.dumps(data, indent=4) + "\n")] + notes
 
 
 HERDR_BEGIN, HERDR_END = "# >>> theme (setup.py) >>>", "# <<< theme (setup.py) <<<"
@@ -300,17 +510,18 @@ def apply_vscode(env, tid, t):
             f"next       restart VS Code, then run 'Preferences: Color Theme' and pick '{t['name']}'"]
 
 
-def _simple(rel_dir, filename, renderer):
+def _simple(rel_dir, filename, renderer, next_msg=None):
     def run(env, tid, t):
         p = env.xdg / rel_dir / filename
-        return [write_text(env, p, renderer(t) + "\n"), f"next       not wired: include {filename} from your {rel_dir} config"]
+        return [write_text(env, p, renderer(t) + "\n"),
+                next_msg or f"next       not wired: include {filename} from your {rel_dir} config yourself"]
     return run
 
 
 APPLIERS = {
     "windows-terminal": apply_windows_terminal, "herdr": apply_herdr, "ghostty": apply_ghostty,
     "osc-shell": apply_osc, "vscode": apply_vscode,
-    "hyprland": _simple("hypr", "theme.conf", R.render_hyprland),
+    "hyprland": _simple("hypr", "theme.conf", R.render_hyprland, "next       run `hyprctl reload` to see the new border colours"),
     "hyprlock": _simple("hypr", "hyprlock-theme.conf", R.render_hyprlock),
     "waybar": _simple("waybar", "theme.css", R.render_css),
     "wofi": _simple("wofi", "theme.css", R.render_wofi),
@@ -380,7 +591,7 @@ def install_archive(env: Env, version: str, archive: str, verify: bool) -> list[
                     kind = "TrueType" if p.suffix.lower() == ".ttf" else "OpenType"
                     winreg.SetValueEx(k, f"{p.stem} ({kind})", 0, winreg.REG_SZ, str(p))
             ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1D, 0, 0, 2, 1000, None)
-        elif SYSTEM == "linux" and shutil.which("fc-cache"):
+        elif SYSTEM == "linux" and which("fc-cache"):
             subprocess.run(["fc-cache", "-f", str(dest)], check=False)
     return [f"installed  {len(installed)} font files -> {dest}", "next       restart apps that use the font"]
 
@@ -390,30 +601,28 @@ class Action:
     def __init__(self, kind, id, desc, fn):
         self.kind, self.id, self.desc, self.fn = kind, id, desc, fn
         self.result: list[str] = []
-        self.ok: bool | None = None
+        self.status: str | None = None          # ok | skipped | failed
 
     def json(self):
         d = {"kind": self.kind, "id": self.id, "description": self.desc}
-        if self.ok is not None:
-            d.update(ok=self.ok, result=self.result)
+        if self.status is not None:
+            d.update(status=self.status, ok={"ok": True, "failed": False}.get(self.status), result=self.result)
         return d
 
 
+def _apply_app(app: str, env: Env, tid: str, t: dict) -> list[str]:
+    if not app_detected(app, env):
+        why, fix = APP_HELP[app]
+        raise Skip(why, fix)
+    return APPLIERS[app](env, tid, t)
+
+
 def build_plan(sel: dict, env: Env, cat: dict, detect_only: bool, verify: bool):
+    """Order matters: fonts first (a theme may point at a font), then tools, then themes."""
     actions, notes = [], []
     tid = sel.get("theme")
     if sel["apps"] and not tid:
         raise SystemExit("error: apps were selected but no theme (use --theme <id>)")
-    for app in sel["apps"]:
-        meta = APPS[app]
-        if SYSTEM not in meta["os"]:
-            notes.append(f"skip {app}: only on {', '.join(meta['os'])}")
-        elif detect_only and not app_detected(app, env):
-            notes.append(f"skip {app}: not detected on this machine")
-        else:
-            t = cat["themes"][tid]
-            actions.append(Action("theme", app, f"apply {t['name']} to {app}: {meta['desc']}",
-                                  (lambda a=app, t=t: APPLIERS[a](env, tid, t))))
     version, fonts = cat["fonts_version"], cat["fonts"]
     by_archive: dict[str, list[str]] = {}
     for fid in sel["fonts"]:
@@ -431,6 +640,8 @@ def build_plan(sel: dict, env: Env, cat: dict, detect_only: bool, verify: bool):
         meta = cat["tools"][tool]
         if SYSTEM not in meta["os"]:
             notes.append(f"skip tool {tool}: only on {', '.join(meta['os'])}")
+        elif PROVIDES.get(tool) and which(PROVIDES[tool]):
+            notes.append(f"skip tool {tool}: `{PROVIDES[tool]}` is already on PATH")
         elif installed is not None and tool in installed:
             notes.append(f"skip tool {tool}: already installed")
         else:
@@ -439,12 +650,24 @@ def build_plan(sel: dict, env: Env, cat: dict, detect_only: bool, verify: bool):
     for name in sel.get("add_tools", []):
         actions.append(Action("tool", name, f"add {name} to mise/config.toml and install it",
                               (lambda n=name: add_tool(n, "latest", None, False, True))))
+    for app in sel["apps"]:
+        meta = APPS[app]
+        if SYSTEM not in meta["os"]:
+            notes.append(f"skip {app}: only on {', '.join(meta['os'])}")
+        elif detect_only and not app_detected(app, env):
+            why, fix = APP_HELP[app]
+            notes.append(f"skip {app}: {why}. Fix: {fix}")
+        else:
+            t = cat["themes"][tid]
+            actions.append(Action("theme", app, f"apply {t['name']} to {app}: {meta['desc']}",
+                                  (lambda a=app, t=t: _apply_app(a, env, tid, t))))
     return actions, notes
 
 
 def _mise_install(name: str) -> list[str]:
-    if not shutil.which("mise"):
-        raise RuntimeError("mise is not installed - run bootstrap/mise.ps1 (Windows) or bootstrap/bootstrap.sh (Linux) first")
+    if not which("mise"):
+        raise Skip("mise is not installed, so tools cannot be installed", MISE_FIX[SYSTEM])
+    LOG.info(f"running: mise install {name}")
     subprocess.run(["mise", "install", name], env=mise_env(), check=True)
     return [f"installed  {name}", "next       run install.ps1 / bootstrap.sh to sync mise/config.toml into ~/.config/mise"]
 
@@ -457,7 +680,7 @@ def add_tool(name: str, version: str, oses: list[str] | None, dry_run: bool, ins
     if name in load_toml(cfg).get("tools", {}):
         raise RuntimeError(f"{name} is already in mise/config.toml")
     if ":" not in name:
-        if not shutil.which("mise"):
+        if not which("mise"):
             raise RuntimeError("mise is not installed, cannot check the registry")
         if subprocess.run(["mise", "registry", name], capture_output=True).returncode != 0:
             raise RuntimeError(f"'{name}' is not in the mise registry; use a backend id like github:owner/repo, cargo:crate or npm:package")
@@ -513,7 +736,8 @@ def list_json(cat: dict, env: Env) -> dict:
         {"id": "add_tools", "type": "free-text-list", "prompt": "Any other tools to add? (mise registry names or backend ids like github:owner/repo)",
          "default": [], "flag": "--add-tools"},
     ]
-    return {"os": SYSTEM, "sandbox": bool(env.sandbox), "themes": themes_j, "fonts": fonts_j, "tools": tools_j, "apps": apps_j,
+    return {"os": SYSTEM, "sandbox": bool(env.sandbox), "prerequisites": check_prereqs(env),
+            "themes": themes_j, "fonts": fonts_j, "tools": tools_j, "apps": apps_j,
             "default": d, "questions": questions,
             "protocol": "Ask the user the questions, run `custom ... --dry-run --json`, show the plan, and only after they agree run the same command with --yes."}
 
@@ -572,12 +796,40 @@ def interactive(cat, env):
 
 
 # --------------------------------------------------------------------------- main
+def print_summary(actions: list, env: Env, args) -> int:
+    ok = [a for a in actions if a.status == "ok"]
+    skipped = [a for a in actions if a.status == "skipped"]
+    failed = [a for a in actions if a.status == "failed"]
+    print(f"\n=== Finished in {LOG.seconds():.0f}s: {len(ok)} ok, {len(skipped)} skipped, {len(failed)} failed ===")
+    for a in actions:
+        label = {"ok": "ok     ", "skipped": "skipped", "failed": "FAILED "}[a.status]
+        first = a.result[0].replace("FAILED: ", "") if a.result and a.status != "ok" else ""
+        print(f"  {label} [{a.kind}] {a.id}{(': ' + first) if first else ''}")
+        if a.status == "skipped" and len(a.result) > 1:
+            print(f"           {a.result[1]}")
+    if env.backup_dir.exists():
+        print(f"\nreplaced files were backed up in {env.backup_dir}")
+    if failed or skipped:
+        print("\nFix the items above and re-run the same command: steps that already succeeded are skipped automatically.")
+    if LOG.path:
+        print(f"log: {LOG.path}")
+    return 1 if failed else 0
+
+
 def run_selection(args, sel, env, cat, detect_only):
+    LOG.info(f"selection: {json.dumps(sel)}")
     actions, notes = build_plan(sel, env, cat, detect_only, not args.no_verify)
+    prereqs = check_prereqs(env, need_network=any(a.kind in ("font", "tool") for a in actions))
+    for p in prereqs:
+        (LOG.info if p["status"] == "ok" else LOG.warn)(f"prerequisite {p['id']}: {p['status']} - {p['detail']}")
+    for n in notes:
+        LOG.info(f"note: {n}")
     if args.json and args.dry_run:
-        print(json.dumps({"os": SYSTEM, "selection": sel, "actions": [a.json() for a in actions], "notes": notes}, indent=2))
+        print(json.dumps({"os": SYSTEM, "selection": sel, "prerequisites": prereqs, "actions": [a.json() for a in actions],
+                          "notes": notes, "log": str(LOG.path) if LOG.path else None}, indent=2))
         return 0
     if not args.json:
+        print_prereqs(prereqs)
         print(f"\nPlan for {SYSTEM}{' (sandbox)' if env.sandbox else ''}:")
         for a in actions:
             print(f"  - [{a.kind}] {a.desc}")
@@ -586,6 +838,8 @@ def run_selection(args, sel, env, cat, detect_only):
         if not actions:
             print("  nothing to do.")
     if args.dry_run or not actions:
+        if LOG.path and not args.json:
+            print(f"\nlog: {LOG.path}")
         return 0
     if not args.yes:
         answer = ""
@@ -595,31 +849,42 @@ def run_selection(args, sel, env, cat, detect_only):
             except EOFError:          # e.g. stdin is NUL on Windows: looks like a tty, is not
                 answer = ""
         if answer not in ("y", "yes"):
+            LOG.info("plan not confirmed; nothing applied")
             print("not applied: pass --yes to confirm this plan.", file=sys.stderr)
             return 3
-    failed = 0
     for a in actions:
+        LOG.info(f"start [{a.kind}] {a.id}: {a.desc}")
         try:
-            a.result, a.ok = a.fn(), True
+            a.result, a.status = a.fn(), "ok"
+            LOG.info(f"ok [{a.kind}] {a.id}: " + " | ".join(a.result))
+        except Skip as s:
+            a.status, a.result = "skipped", [s.message] + ([f"fix: {s.fix}"] if s.fix else [])
+            LOG.warn(f"skipped [{a.kind}] {a.id}: {s.message} | fix: {s.fix}")
         except Exception as e:  # keep going: one failure should not block the rest
-            a.result, a.ok, failed = [f"FAILED: {e}"], False, failed + 1
+            a.status, a.result = "failed", [f"FAILED: {explain(e)}"]
+            LOG.exc(f"failed [{a.kind}] {a.id}: {e!r}")
         if not args.json:
-            print(f"\n[{a.kind}] {a.id}: {'ok' if a.ok else 'FAILED'}")
+            print(f"\n[{a.kind}] {a.id}: {a.status}")
             for line in a.result:
                 print(f"    {line}")
+    failed = sum(a.status == "failed" for a in actions)
+    LOG.info(f"finished: {sum(a.status == 'ok' for a in actions)} ok, {sum(a.status == 'skipped' for a in actions)} skipped, {failed} failed")
     if args.json:
-        print(json.dumps({"os": SYSTEM, "actions": [a.json() for a in actions], "notes": notes, "failed": failed}, indent=2))
-    elif env.backup_dir.exists():
-        print(f"\nreplaced files were backed up in {env.backup_dir}")
-    return 1 if failed else 0
+        print(json.dumps({"os": SYSTEM, "actions": [a.json() for a in actions], "notes": notes, "failed": failed,
+                          "skipped": sum(a.status == "skipped" for a in actions), "log": str(LOG.path) if LOG.path else None}, indent=2))
+        return 1 if failed else 0
+    return print_summary(actions, env, args)
 
 
 def main(argv=None) -> int:
+    global LOG
     p = argparse.ArgumentParser(prog="setup.py", description=__doc__.split("\n\n")[0])
     p.add_argument("--sandbox", help=argparse.SUPPRESS)
     sub = p.add_subparsers(dest="cmd")
     sl = sub.add_parser("list", help="show the catalog (themes, fonts, tools, apps) and the questions to ask")
     sl.add_argument("--json", action="store_true")
+    sd = sub.add_parser("doctor", help="check the prerequisites (mise, Python, PowerShell 7, Windows Terminal, network...) and say how to fix what is missing")
+    sd.add_argument("--json", action="store_true")
     for name, hlp in (("default", "apply the recommended defaults for this OS"), ("custom", "choose theme, fonts, tools and apps")):
         sp = sub.add_parser(name, help=hlp)
         sp.add_argument("--yes", "-y", action="store_true", help="apply without asking (only after the user approved the plan)")
@@ -643,6 +908,32 @@ def main(argv=None) -> int:
         p.print_help()
         return 2
     cat = catalog(env)
+    if args.cmd != "list":
+        LOG = Log(env.log_dir / f"setup-{STAMP}.log")
+        LOG.info(f"setup.py {' '.join(argv if argv is not None else sys.argv[1:])} | os={SYSTEM} | python={sys.version.split()[0]} | "
+                 f"repo={REPO} | sandbox={bool(env.sandbox)}")
+    if args.cmd == "doctor":
+        prereqs = check_prereqs(env, need_network=True)
+        for pr in prereqs:
+            (LOG.info if pr["status"] == "ok" else LOG.warn)(f"prerequisite {pr['id']}: {pr['status']} - {pr['detail']}")
+        missing = [pr for pr in prereqs if pr["status"] == "missing"]
+        if args.json:
+            print(json.dumps({"os": SYSTEM, "prerequisites": prereqs, "missing": [pr["id"] for pr in missing],
+                              "log": str(LOG.path) if LOG.path else None}, indent=2))
+        else:
+            print(f"Prerequisites on {SYSTEM}:")
+            for pr in prereqs:
+                mark = {"ok": "ok  ", "warn": "warn", "missing": "MISS"}[pr["status"]]
+                print(f"  [{mark}] {pr['title']}: {pr['detail']}")
+                if pr["impact"]:
+                    print(f"         affects: {pr['impact']}")
+                if pr["fix"]:
+                    print(f"         fix:     {pr['fix']}")
+            bad = sum(pr["status"] != "ok" for pr in prereqs)
+            print(f"\n=== Finished: {len(prereqs) - bad} ok, {bad} need attention ({len(missing)} missing) ===")
+            if LOG.path:
+                print(f"log: {LOG.path}")
+        return 1 if missing else 0
     if args.cmd == "list":
         data = list_json(cat, env)
         if args.json:
@@ -661,9 +952,19 @@ def main(argv=None) -> int:
         try:
             for line in add_tool(args.name, args.version, oses, args.dry_run, not args.no_install and not args.dry_run):
                 print(line)
-        except Exception as e:
-            print(f"error: {e}", file=sys.stderr)
+                LOG.info(line)
+        except Skip as s:
+            LOG.warn(f"add-tool {args.name} skipped: {s.message} | fix: {s.fix}")
+            print(f"skipped: {s.message}\nfix: {s.fix}", file=sys.stderr)
             return 1
+        except Exception as e:
+            LOG.exc(f"add-tool {args.name} failed: {e!r}")
+            print(f"error: {explain(e)}", file=sys.stderr)
+            if LOG.path:
+                print(f"log: {LOG.path}", file=sys.stderr)
+            return 1
+        if LOG.path:
+            print(f"log: {LOG.path}")
         return 0
     if args.cmd == "default":
         return run_selection(args, defaults(cat, env), env, cat, detect_only=True)
