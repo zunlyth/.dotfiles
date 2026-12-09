@@ -1,0 +1,35 @@
+# Tokyo Night - palette taken from the "Tokyo Night" VS Code theme by enkia
+# (https://github.com/tokyo-night/tokyo-night-vscode-theme, MIT License, (c) 2018-present Enkia).
+# Only colour values are used here; the theme file itself is not copied.
+name = "Tokyo Night"
+
+accent = "#7aa2f7"
+accent_strong = "#3d59a1"          # tab borders, buttons
+background = "#1a1b26"
+chrome = "#16161e"                 # side bar, activity bar, status bar, terminal
+surface = "#1e202e"                # raised rows
+foreground = "#a9b1d6"
+muted = "#787c99"
+comment = "#51597d"
+cursor = "#c0caf5"
+selection_background = "#515c7e"
+string = "#9ece6a"                 # strings in the editor (the terminal green is teal)
+orange = "#ff9e64"
+teal = "#73daca"
+
+color0  = "#363b54"
+color1  = "#f7768e"
+color2  = "#73daca"
+color3  = "#e0af68"
+color4  = "#7aa2f7"
+color5  = "#bb9af7"
+color6  = "#7dcfff"
+color7  = "#787c99"
+color8  = "#363b54"
+color9  = "#f7768e"
+color10 = "#73daca"
+color11 = "#e0af68"
+color12 = "#7aa2f7"
+color13 = "#bb9af7"
+color14 = "#7dcfff"
+color15 = "#acb0d0"

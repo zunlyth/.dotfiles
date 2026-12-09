@@ -1,0 +1,36 @@
+# SoftBlue - the Arch desktop look (.arch/hypr, waybar, wofi, hyprlock).
+# Every value in the first block comes straight from those files.
+name = "SoftBlue"
+
+accent = "#aba5c7"                 # waybar text, wofi border + selected text
+accent_strong = "#7f6fc7"          # hyprland active window border
+background = "#141414"             # waybar and wofi base
+surface = "#1a1b26"                # hyprlock background, previous wofi base
+foreground = "#cdd6f4"             # hyprlock text
+foreground_bright = "#ffffff"      # wofi text
+cursor = "#aba5c7"
+selection_background = "#9584b8"   # ghostty selection
+border_inactive = "#595959"        # hyprland inactive border
+shadow = "#1a1a1a"                 # hyprland shadow
+check = "#449dab"                  # hyprlock "checking" colour
+highlight = "#7dcfff"              # previous wofi selected text
+
+# The Arch files only define UI colours, so these 16 terminal slots are a
+# suggestion in the same family (Tokyo Night values: your hyprlock/old wofi
+# colours #1a1b26 and #7dcfff come from it). Edit freely.
+color0  = "#1a1b26"
+color1  = "#f7768e"
+color2  = "#9ece6a"
+color3  = "#e0af68"
+color4  = "#7aa2f7"
+color5  = "#bb9af7"
+color6  = "#7dcfff"
+color7  = "#a9b1d6"
+color8  = "#414868"
+color9  = "#f7768e"
+color10 = "#9ece6a"
+color11 = "#e0af68"
+color12 = "#7aa2f7"
+color13 = "#bb9af7"
+color14 = "#7dcfff"
+color15 = "#c0caf5"

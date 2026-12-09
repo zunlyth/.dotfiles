@@ -1,0 +1,33 @@
+# Fonts used across the setup, installed by `setup.py` (see AGENTS.md).
+# All are Nerd Fonts: https://github.com/ryanoasis/nerd-fonts/releases
+# `family` is exactly what the configs reference. `file_prefix` is how installed files
+# are recognised. `default_on` lists the systems where the *default* install includes it.
+nerd_fonts_version = "v3.4.0"
+
+[caskaydia-cove]
+family      = "CaskaydiaCove Nerd Font Mono"
+archive     = "CascadiaCode.zip"
+file_prefix = "CaskaydiaCove"
+default_on  = ["windows"]
+used_by     = ["windows-terminal (size 9, extra-light)"]
+
+[caskaydia-mono]
+family      = "CaskaydiaMono Nerd Font"    # same archive as caskaydia-cove
+archive     = "CascadiaCode.zip"
+file_prefix = "CaskaydiaMono"
+default_on  = ["linux", "macos"]
+used_by     = ["ghostty (linux/, .arch/)", "hyprlock", "wofi", "waybar (the Propo variant: CaskaydiaMono Nerd Font Propo)"]
+
+[jetbrains-mono]
+family      = "JetBrainsMono Nerd Font"
+archive     = "JetBrainsMono.zip"
+file_prefix = "JetBrainsMono"
+default_on  = ["windows", "linux", "macos"]
+used_by     = []                           # not referenced by any config yet
+
+[0xproto]
+family      = "0xProto Nerd Font"
+archive     = "0xProto.zip"
+file_prefix = "0xProto"
+default_on  = ["windows", "linux", "macos"]
+used_by     = ["vscode (editor, size 13, ligatures)"]

@@ -1,0 +1,52 @@
+# UltraDark - from windows-terminal/settings.json ("Ultradark" and "UltraDark (Unfocused)").
+# Ghostty ships a built-in theme with the same name.
+name = "UltraDark"
+wt_name = "Ultradark"            # scheme name Windows Terminal refers to
+
+accent = "#C992EA"               # herdr accent
+background = "#000000"
+foreground = "#FFFFFF"
+cursor = "#FFFFFF"
+selection_background = "#9584B8"
+surface = "#2A2A2A"              # raised rows (herdr active row)
+
+color0  = "#000000"   # black
+color1  = "#F07178"   # red
+color2  = "#C3E69B"   # green
+color3  = "#FFD47B"   # yellow
+color4  = "#83A8FF"   # blue
+color5  = "#C992EA"   # purple
+color6  = "#89DFFB"   # cyan
+color7  = "#CCCCCC"   # white
+color8  = "#333333"   # bright black
+color9  = "#F6A9AE"   # bright red
+color10 = "#DBF1BA"   # bright green
+color11 = "#FFE6A6"   # bright yellow
+color12 = "#B4CCFF"   # bright blue
+color13 = "#DDC0F2"   # bright purple
+color14 = "#B8F4FF"   # bright cyan
+color15 = "#FFFFFF"   # bright white
+
+# Dimmed palette Windows Terminal uses for unfocused panes.
+[unfocused]
+wt_name = "UltraDark (Unfocused)"
+background = "#0F0F0F"
+foreground = "#F5F5F5"
+cursor = "#FFFFFF"
+selection_background = "#FFFFFF"
+color0  = "#2A2A2A"
+color1  = "#FF9999"
+color2  = "#A8FFB0"
+color3  = "#FFF5A8"
+color4  = "#A8D5FF"
+color5  = "#D5A8FF"
+color6  = "#A8FFFF"
+color7  = "#F0F0F0"
+color8  = "#6E6E6E"
+color9  = "#FFB3B3"
+color10 = "#C2FFC8"
+color11 = "#FFFAC2"
+color12 = "#C2E4FF"
+color13 = "#E4C2FF"
+color14 = "#C2FFFF"
+color15 = "#FFFFFF"
