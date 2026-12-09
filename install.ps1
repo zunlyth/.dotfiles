@@ -17,7 +17,10 @@
 #>
 [CmdletBinding()]
 param(
-    [switch]$SkipEnv
+    [switch]$SkipEnv,
+    [string]$GitName,       # git identity for THIS machine (asked interactively if missing)
+    [string]$GitEmail,
+    [switch]$SkipGit        # leave ~/.gitconfig completely alone
 )
 
 $ErrorActionPreference = 'Stop'
@@ -144,13 +147,60 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
     [void][Win32.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r)
 }
 
+function Test-GitConfigValue {
+    # True when the [user] section of $File already has a non-empty $Key (no git needed).
+    param([string]$File, [string]$Key)
+    if (-not (Test-Path $File)) { return $false }
+    $text = Get-Content -Path $File -Raw
+    return [bool]($text -match "(?ims)^\[user\][^\[]*?^\s*$Key\s*=\s*\S")
+}
+
+function Initialize-GitConfig {
+    # ~/.gitconfig stays a real, local file (credentials, identity). It only gets an
+    # [include] of the shared settings in this repo; the name/email are asked for here
+    # and never written into the repo.
+    $cfg    = Join-Path $homeDir '.gitconfig'
+    $shared = (Join-Path $repo 'git\.gitconfig').Replace('\', '/')
+    if (-not (Test-Path (Join-Path $repo 'git\.gitconfig'))) { Write-Warning 'git\.gitconfig missing in repo'; return }
+
+    $text = if (Test-Path $cfg) { Get-Content -Path $cfg -Raw } else { '' }
+    if ($text -notmatch [regex]::Escape($shared)) {
+        if ($text) { Backup-Existing $cfg }
+        $sep = if ($text -and -not $text.EndsWith("`n")) { "`n" } else { '' }
+        Set-Content -Path $cfg -Value ($text + $sep + "[include]`n`tpath = $shared`n") -Encoding utf8 -NoNewline
+        $changed.Add('git include')
+        Write-Host "      added      shared git settings -> $cfg (include $shared)"
+    } else {
+        Write-Host '      unchanged  git include already present'
+    }
+
+    $haveName  = Test-GitConfigValue $cfg 'name'
+    $haveEmail = Test-GitConfigValue $cfg 'email'
+    if ($haveName -and $haveEmail) { Write-Host '      ok         git identity already set'; return }
+
+    $interactive = [Environment]::UserInteractive -and -not [Console]::IsInputRedirected
+    if (-not $haveName)  { if (-not $GitName  -and $interactive) { $script:GitName  = Read-Host '      Git name for this machine (blank to skip)' } }
+    if (-not $haveEmail) { if (-not $GitEmail -and $interactive) { $script:GitEmail = Read-Host '      Git email for this machine (blank to skip)' } }
+
+    $lines = @()
+    if (-not $haveName  -and $GitName)  { $lines += "`tname = $GitName" }
+    if (-not $haveEmail -and $GitEmail) { $lines += "`temail = $GitEmail" }
+    if ($lines) {
+        Add-Content -Path $cfg -Value ("[user]`n" + ($lines -join "`n") + "`n") -Encoding utf8 -NoNewline
+        $changed.Add('git identity')
+        Write-Host "      set        git identity in $cfg (local only)"
+    }
+    if (($haveName -or $GitName) -and ($haveEmail -or $GitEmail)) { return }
+    Write-Warning 'git identity is not complete. Set it with:  git config --global user.name "Your Name" ; git config --global user.email you@example.com'
+}
+
 Write-Host "`n=== dotfiles install ($repo) ==="
 Write-Host "  backups: $backup`n"
 
 Write-Host '[ configs ]'
 Install-Config (Join-Path $repo 'mise\config.toml')            (Join-Path $homeDir '.config\mise\config.toml') 'mise config.toml'
 Install-Config (Join-Path $repo 'mise\extract-git-full.py')    (Join-Path $homeDir '.config\mise\extract-git-full.py') 'mise git extractor'
-Install-Config (Join-Path $repo 'git\.gitconfig')              (Join-Path $homeDir '.gitconfig') 'git .gitconfig'
+if (-not $SkipGit) { Initialize-GitConfig }
 Install-Config (Join-Path $repo 'powershell\Microsoft.PowerShell_profile.ps1') (Join-Path $docs 'PowerShell\Microsoft.PowerShell_profile.ps1') 'pwsh profile'
 Install-Config (Join-Path $repo 'herdr\config.toml')           (Join-Path $appData 'herdr\config.toml') 'herdr config.toml'
 Install-Config (Join-Path $repo 'gh\config.yml')               (Join-Path $appData 'GitHub CLI\config.yml') 'gh config.yml'

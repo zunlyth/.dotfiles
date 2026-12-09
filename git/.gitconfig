@@ -1,3 +1,6 @@
+# Shared git settings. Included from each machine's own ~/.gitconfig by install.ps1 /
+# bootstrap.sh - never copied or linked over it, so credentials and identity stay local.
+# Do NOT put a name or email here: the installers ask for them per machine.
 [init]
 	defaultBranch = main
 [core]
