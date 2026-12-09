@@ -293,12 +293,13 @@ def app_detected(app: str, env: Env) -> bool:
 
 # --------------------------------------------------------------------------- packages (system package managers via mise)
 ECHO = True          # stream the output of long commands (winget, mise install...); off in --json mode
-MANAGER_ORDER = {"windows": ["winget", "scoop", "choco"], "macos": ["brew-cask", "brew"],
+MANAGER_ORDER = {"windows": ["winget"], "macos": ["brew-cask", "brew"],
                  "linux": ["apt", "pacman", "dnf", "zypper", "flatpak"]}
-MANAGER_COMMAND = {"winget": "winget", "scoop": "scoop", "choco": "choco", "brew": "brew", "brew-cask": "brew",
+MANAGER_COMMAND = {"winget": "winget", "brew": "brew", "brew-cask": "brew",
                    "apt": "apt-get", "pacman": "pacman", "dnf": "dnf", "zypper": "zypper", "flatpak": "flatpak"}
 MANAGER_FIX = {
-    "windows": "install winget (App Installer, https://github.com/microsoft/winget-cli/releases) or scoop (https://scoop.sh), then re-run",
+    "windows": "set up winget: install or repair 'App Installer' (Microsoft Store, or on LTSC the .msixbundle plus the dependencies zip "
+               "from https://github.com/microsoft/winget-cli/releases, installed with Add-AppxPackage), then re-run",
     "macos": "install Homebrew (https://brew.sh), then re-run",
     "linux": "install apt, pacman, dnf, zypper or flatpak support for your distribution, then re-run"}
 
@@ -325,7 +326,26 @@ def packages_catalog() -> dict:
     return load_toml(p) if p.exists() else {}
 
 
+_winget_ok: list[bool] = []
+
+
+def winget_works() -> bool:
+    """winget is not on every Windows install, and an app-execution alias can exist without the real thing
+    behind it (App Installer missing or broken). Only a successful `winget --version` counts."""
+    if not _winget_ok:
+        ok = False
+        if which("winget"):
+            try:
+                ok = subprocess.run(["winget", "--version"], capture_output=True, timeout=30).returncode == 0
+            except Exception as ex:
+                LOG.warn(f"winget --version failed: {ex!r}")
+        _winget_ok.append(ok)
+    return _winget_ok[0]
+
+
 def manager_available(m: str) -> bool:
+    if m == "winget":
+        return winget_works()
     return bool(which(MANAGER_COMMAND[m]))
 
 
@@ -762,8 +782,12 @@ def build_plan(sel: dict, env: Env, cat: dict, detect_only: bool, verify: bool):
         entry = cat["packages"][pid]
         if not package_known_for_os(entry):
             notes.append(f"skip package {pid}: packages.toml has no {SYSTEM} id for it")
-        elif (ref := package_ref(entry)) is None:
-            notes.append(f"skip package {pid}: no supported package manager found. Fix: {MANAGER_FIX[SYSTEM]}")
+        elif (ref := package_ref(entry)) is None and entry.get("check") and which(entry["check"]):
+            notes.append(f"skip package {pid}: already installed (`{entry['check']}` found)")
+        elif ref is None:
+            dl = entry.get("download")
+            notes.append(f"skip package {pid}: no working package manager. Fix: {MANAGER_FIX[SYSTEM]}"
+                         + (f". Or download it yourself: {dl}" if dl else ""))
         else:
             refs[pid] = ref
     state = packages_state(list(refs.values())) if refs else None

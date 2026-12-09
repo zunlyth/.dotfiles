@@ -1,9 +1,10 @@
 # Apps installed with the system's package manager, through `mise bootstrap packages`
 # (winget on Windows; apt / pacman / dnf / zypper / flatpak on Linux; brew on macOS).
 #
-# One entry per app, one id per manager. `setup.py` picks the FIRST manager of the OS that is
-# installed on the machine (order: winget, scoop, choco | brew-cask, brew | apt, pacman, dnf,
-# zypper, flatpak) and installs it with `mise bootstrap packages apply <manager>:<id>`.
+# One entry per app, one id per manager. `setup.py` picks the FIRST manager of the OS that WORKS on
+# the machine (order: winget | brew-cask, brew | apt, pacman, dnf, zypper, flatpak) and installs it
+# with `mise bootstrap packages apply <manager>:<id>`. `download` is the vendor page shown when no
+# manager is usable (winget is not on every Windows install, e.g. LTSC).
 # `default_on` lists the systems where `setup.py default` installs it; everything else is
 # opt-in:  setup.py custom --packages vscode,zsh --yes
 #
@@ -16,24 +17,27 @@ winget      = "Microsoft.VisualStudioCode"
 brew-cask   = "visual-studio-code"
 flatpak     = "com.visualstudio.code"
 check       = "code"
+download    = "https://code.visualstudio.com/download"
 default_on  = ["windows"]
 
 [windows-terminal]
 name        = "Windows Terminal"
 winget      = "Microsoft.WindowsTerminal"
 check       = "wt"
+download    = "https://github.com/microsoft/terminal/releases"
 default_on  = ["windows"]
 
 [raycast]
 name        = "Raycast (launcher; settings are exported by hand, see raycast/README.md)"
 winget      = "Raycast.Raycast"
 brew-cask   = "raycast"
+download    = "https://www.raycast.com/"
 default_on  = ["windows", "macos"]
 
 [handy]
 name        = "Handy (free, offline speech-to-text)"
 winget      = "cjpais.Handy"
-choco       = "handy"
+download    = "https://github.com/cjpais/Handy/releases"
 default_on  = ["windows"]
 
 [git]
@@ -44,6 +48,7 @@ dnf         = "git"
 zypper      = "git"
 brew        = "git"
 check       = "git"
+download    = "https://git-scm.com/downloads"
 default_on  = []
 
 [zsh]
@@ -54,13 +59,14 @@ dnf         = "zsh"
 zypper      = "zsh"
 brew        = "zsh"
 check       = "zsh"
-default_on  = []
+default_on  = ["linux"]
 
 [obsidian]
 name        = "Obsidian"
 winget      = "Obsidian.Obsidian"
 brew-cask   = "obsidian"
 flatpak     = "md.obsidian.Obsidian"
+download    = "https://obsidian.md/download"
 default_on  = []
 
 [brave]
@@ -68,6 +74,7 @@ name        = "Brave browser"
 winget      = "Brave.Brave"
 brew-cask   = "brave-browser"
 flatpak     = "com.brave.Browser"
+download    = "https://brave.com/download/"
 default_on  = []
 
 [godot]
@@ -75,4 +82,5 @@ name        = "Godot engine"
 winget      = "GodotEngine.GodotEngine"
 brew-cask   = "godot"
 flatpak     = "org.godotengine.Godot"
+download    = "https://godotengine.org/download"
 default_on  = []
