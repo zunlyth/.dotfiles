@@ -194,8 +194,50 @@ function Initialize-GitConfig {
     Write-Warning 'git identity is not complete. Set it with:  git config --global user.name "Your Name" ; git config --global user.email you@example.com'
 }
 
+# --- log of this run (everything printed below, including prompts) -------------------------
+$logDir  = Join-Path $localApp 'dotfiles-logs'
+$logFile = Join-Path $logDir "install-$stamp.log"
+$transcribing = $false
+try {
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    Start-Transcript -Path $logFile -Append | Out-Null
+    $transcribing = $true
+} catch { Write-Warning "could not start the log file: $($_.Exception.Message)" }
+
+function Test-Prerequisites {
+    # Things this script cannot fix itself: say what is missing, what it affects and how to fix it.
+    $script:prereqCount = 0
+    function Warn-Missing([string]$What, [string]$Affects, [string]$Fix) {
+        $script:prereqCount++
+        Write-Host "      MISSING    $What" -ForegroundColor Yellow
+        Write-Host "                 affects: $Affects"
+        Write-Host "                 fix:     $Fix"
+    }
+    Write-Host '[ prerequisites ]'
+    if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
+        Warn-Missing 'PowerShell 7 (pwsh)' 'the profile installed below lives in Documents\PowerShell and only loads in PowerShell 7' `
+            'run .\setup.ps1 default (installs it through mise) or: winget install --id Microsoft.PowerShell'
+    }
+    if ($PSVersionTable.PSVersion.Major -lt 7) {
+        Write-Host '      note       this script is running in Windows PowerShell 5.1; open PowerShell 7 to use the installed profile'
+    }
+    if (-not (Get-Command mise -ErrorAction SilentlyContinue) -and -not (Test-Path (Join-Path $localApp 'Programs\mise\bin\mise.exe'))) {
+        Warn-Missing 'mise' 'tools from mise/config.toml cannot be installed; the config is still copied' `
+            'run .\bootstrap\mise.ps1 (or the get.ps1 one-liner), then .\bootstrap\install-tools.ps1'
+    }
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        Write-Host '      note       git is not installed yet; the git identity is written to ~/.gitconfig without it'
+    }
+    if ($script:prereqCount -eq 0) { Write-Host '      ok         PowerShell 7 and mise found' }
+    return $script:prereqCount
+}
+
 Write-Host "`n=== dotfiles install ($repo) ==="
-Write-Host "  backups: $backup`n"
+Write-Host "  backups: $backup"
+if ($transcribing) { Write-Host "  log:     $logFile" }
+Write-Host ''
+$prereqWarnings = Test-Prerequisites
+Write-Host ''
 
 Write-Host '[ configs ]'
 Install-Config (Join-Path $repo 'mise\config.toml')            (Join-Path $homeDir '.config\mise\config.toml') 'mise config.toml'
@@ -227,3 +269,6 @@ if ($changed.Count -eq 0) {
     if (Test-Path $backup) { Write-Host "`n  replaced files backed up in: $backup" }
     Write-Host "`n  Restart Windows Terminal so new shells pick up environment changes."
 }
+if ($prereqWarnings) { Write-Host "`n  $prereqWarnings prerequisite(s) are missing (see [ prerequisites ] above); the configs were still installed." -ForegroundColor Yellow }
+Write-Host "`n=== Finished ===" -ForegroundColor Green
+if ($transcribing) { Write-Host "log: $logFile"; try { Stop-Transcript | Out-Null } catch { } }

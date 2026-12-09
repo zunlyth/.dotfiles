@@ -9,7 +9,7 @@
 # Idempotent. Configs are SYMLINKED to this repo, so editing the live file edits
 # the repo (no copy drift). Anything replaced is backed up to
 # ~/.local/state/dotfiles-backups/<timestamp>/. Never touches credentials.
-set -euo pipefail
+set -Eeuo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DRY=0
@@ -30,6 +30,33 @@ done
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-backups/$STAMP"
+
+# Log of this run (a dry run changes nothing, so it gets no log). `tee` keeps the output on screen.
+# fds 3/4 keep the real terminal so error messages still appear if `tee` lags behind at exit.
+LOGFILE=""
+TEE_PID=""
+if [ "$DRY" -eq 0 ] && mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-logs" 2>/dev/null; then
+  LOGFILE="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles-logs/bootstrap-$STAMP.log"
+  exec 3>&1 4>&2
+  exec > >(tee -a "$LOGFILE") 2>&1
+  TEE_PID=$!
+fi
+finish_log() {   # give the original terminal back so `tee` sees EOF and flushes, then wait for it
+  if [ -n "$TEE_PID" ]; then exec 1>&3 2>&4; wait "$TEE_PID" 2>/dev/null || true; TEE_PID=""; fi
+}
+# Any command that fails stops the script (set -e): say which one, and where the log is.
+on_error() {
+  local rc=$1 line=$2 cmd=$3 out=2
+  [ -n "$LOGFILE" ] && out=4
+  { echo "  FAILED (exit $rc) at line $line: $cmd"
+    echo "=== Finished with problems ==="
+    [ -n "$LOGFILE" ] && echo "log: $LOGFILE"; } >&$out
+  [ -n "$LOGFILE" ] && printf '  FAILED (exit %s) at line %s: %s
+' "$rc" "$line" "$cmd" >> "$LOGFILE"
+  return 0
+}
+trap 'on_error $? $LINENO "$BASH_COMMAND"' ERR
+trap finish_log EXIT
 
 say() { printf '  %-10s %s\n' "$1" "$2"; }
 run() { if [ "$DRY" -eq 1 ]; then say "would" "$*"; else "$@"; fi; }
@@ -100,14 +127,36 @@ git_setup() {
   else echo "  warning: git identity incomplete. Run: git config --global user.name \"Your Name\"; git config --global user.email you@example.com" >&2; fi
 }
 
+prereqs() {
+  # What this script cannot fix by itself: what is missing, what it affects, how to fix it.
+  echo "[ prerequisites ]"
+  local problems=0
+  if command -v curl >/dev/null 2>&1; then say "ok" "curl"; else
+    say "MISSING" "curl - needed to install mise"; say "" "fix: install it with your package manager (apt install curl / pacman -S curl)"; problems=$((problems + 1))
+  fi
+  if command -v mise >/dev/null 2>&1; then say "ok" "mise $(mise --version | awk '{print $1}')"; else
+    say "note" "mise is not installed yet; it is installed in the next step (needs curl and internet)"
+  fi
+  if command -v git >/dev/null 2>&1; then say "ok" "git"; else
+    say "note" "git is not installed: the git identity step is skipped until it is"
+  fi
+  if [ -n "${WSL_DISTRO_NAME:-}" ]; then say "note" "running inside WSL ($WSL_DISTRO_NAME): this changes the WSL home, not Windows"; fi
+  return 0
+}
+
 echo "=== dotfiles bootstrap ($REPO)"
 [ "$DRY" -eq 1 ] && echo "  (dry run - nothing will be changed)"
+if [ -n "$LOGFILE" ]; then echo "  log: $LOGFILE"; fi
+prereqs
 
 echo "[ mise ]"
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v mise >/dev/null 2>&1; then
   if [ "$DRY" -eq 1 ]; then say "would" "install mise via https://mise.run"
-  else curl -fsSL https://mise.run | sh; fi
+  else
+    command -v curl >/dev/null 2>&1 || { echo "  FAILED: mise is missing and curl is not installed, so it cannot be downloaded." >&2; echo "  fix: install curl with your package manager, then re-run." >&2; exit 1; }
+    curl -fsSL https://mise.run | sh || { echo "  FAILED: the mise installer did not finish (internet or proxy problem?)." >&2; echo "  fix: check your connection, or install mise yourself (https://mise.jdx.dev), then re-run." >&2; exit 1; }
+  fi
 else
   say "ok" "mise $(mise --version | awk '{print $1}')"
 fi
@@ -141,7 +190,11 @@ add_block "$HOME/.zshrc"  "prompt"     'command -v starship >/dev/null && eval "
 
 if [ "$INSTALL" -eq 1 ]; then
   echo "[ tools ]"
-  if [ "$DRY" -eq 1 ]; then say "would" "mise install"; else mise install; fi
+  if [ "$DRY" -eq 1 ]; then say "would" "mise install"; else
+    command -v mise >/dev/null 2>&1 || { echo "  FAILED: mise is not on PATH yet, so tools cannot be installed." >&2; echo "  fix: open a new shell (or: export PATH=\"\$HOME/.local/bin:\$PATH\") and re-run with --install." >&2; exit 1; }
+    mise install || { echo "  FAILED: mise could not install some tools (see the messages above)." >&2; echo "  fix: fix the cause, then re-run with --install; installed tools are skipped." >&2; exit 1; }
+  fi
 fi
 
-echo "=== done. Open a new shell; try \`dev\` (jumps to /opt on Linux). ==="
+echo "=== Finished. Open a new shell; try \`dev\` (jumps to /opt on Linux). ==="
+if [ -n "$LOGFILE" ]; then echo "log: $LOGFILE"; fi
