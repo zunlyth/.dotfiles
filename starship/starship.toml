@@ -3,11 +3,12 @@
 # (the preset page states no licence for the file itself; it has no [custom] modules, so it runs no commands).
 # Colours come from the active theme (themes/<id>/colors.toml): the palette block below is written by
 # render.py / setup.py (`setup.py custom --theme <id> --apps starship`); default UltraDark. Needs a Nerd Font.
-# Lightning bolts (nf-md-flash) mark the username pill and the prompt symbol on the second line.
+# A lightning bolt (nf-md-flash) starts the first line, before the pills.
 
 "$schema" = 'https://starship.rs/config-schema.json'
 
 format = """
+[󱐋 ](fg:iris)\
 $username\
 $directory\
 $git_branch\
@@ -27,7 +28,7 @@ $scala\
 $conda\
 $python\
 $time\n  \
-[󱐋](fg:iris) \
+[󱞪](fg:iris) \
 """
 
 # >>> palette (render.py) >>>
@@ -88,7 +89,7 @@ use_12hr = true
 
 [username]
 disabled = false
-format = "[](fg:overlay)[ 󱐋 $user ]($style)[](fg:overlay) "
+format = "[](fg:overlay)[ 󰧱 $user ]($style)[](fg:overlay) "
 show_always = true
 style_root = "bg:overlay fg:iris"
 style_user = "bg:overlay fg:iris"
