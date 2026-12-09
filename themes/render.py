@@ -5,7 +5,7 @@
     python themes/render.py softblue ghostty    # Ghostty theme file
     python themes/render.py softblue herdr      # herdr [theme.custom] block
     python themes/render.py softblue vscode     # VS Code colour theme JSON
-    python themes/render.py softblue hyprland   # also: hyprlock, css (waybar), wofi, osc
+    python themes/render.py softblue hyprland   # also: hyprlock, css (waybar), wofi, osc, starship
     python themes/render.py softblue all
     python themes/render.py --check             # UltraDark must match what the repo already uses
 
@@ -495,10 +495,30 @@ unset -f _dotfiles_theme
 """
 
 
+STARSHIP_BEGIN = "# >>> palette (render.py) >>>"
+STARSHIP_END = "# <<< palette (render.py) <<<"
+
+
+def render_starship(t):
+    """Palette for starship/starship.toml. The prompt (the Rose Pine preset) colours everything through seven
+    names; they map to the theme's ANSI slots exactly the way Rose Pine's own terminal colours do:
+    love=red, gold=yellow, rose=cyan, pine=green, foam=blue, iris=purple. `overlay` is the pill background."""
+    pill = t.get("pill") or t.get("surface") or t["color8"]
+    rows = [("overlay", pill), ("love", t["color1"]), ("gold", t["color3"]), ("rose", t["color6"]),
+            ("pine", t["color2"]), ("foam", t["color4"]), ("iris", t["color5"])]
+    return "\n".join(['palette = "theme"', "", "[palettes.theme]"] + [f"{k} = '{v}'" for k, v in rows])
+
+
+def starship_block(text):
+    """The managed palette block of a starship.toml, or None."""
+    a, b = text.find(STARSHIP_BEGIN), text.find(STARSHIP_END)
+    return text[a + len(STARSHIP_BEGIN):b].strip() if 0 <= a < b else None
+
+
 RENDERERS = {"wt": render_wt, "ghostty": render_ghostty, "herdr": render_herdr,
              "vscode": render_vscode, "hyprland": render_hyprland,
              "hyprlock": render_hyprlock, "css": render_css, "wofi": render_wofi,
-             "osc": render_osc}
+             "osc": render_osc, "starship": render_starship}
 
 
 def check():
@@ -518,6 +538,10 @@ def check():
            {k.upper(): v.upper() if v.startswith("#") else v for k, v in herdr_values(t).items()}
     ok &= same
     print(f"{'ok  ' if same else 'DIFF'} herdr [theme.custom]")
+    have_block = starship_block((REPO / "starship" / "starship.toml").read_text(encoding="utf-8"))
+    same = have_block == render_starship(t)
+    ok &= same
+    print(f"{'ok  ' if same else 'DIFF'} starship/starship.toml palette")
     return 0 if ok else 1
 
 

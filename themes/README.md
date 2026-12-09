@@ -20,7 +20,7 @@ python themes/render.py softblue ghostty   # print a Ghostty theme file
 python themes/render.py softblue wt        # print a Windows Terminal scheme
 python themes/render.py softblue herdr     # print herdr's [theme.custom] block
 python themes/render.py softblue vscode    # VS Code colour theme (JSON)
-python themes/render.py softblue hyprland  # also: hyprlock, css (waybar), wofi, osc (shell palette)
+python themes/render.py softblue hyprland  # also: hyprlock, css (waybar), wofi, osc (shell palette), starship (prompt palette)
 python themes/render.py --check            # UltraDark must equal what the repo already uses
 ```
 

@@ -262,6 +262,8 @@ APPS = {
                   desc="herdr [theme] block (between setup.py markers)"),
     "osc-shell": dict(os=["linux", "macos"], default=True, wired=True,
                       desc="xterm OSC palette script sourced by bash/zsh (for terminals without their own theme)"),
+    "starship": dict(os=ALL_OS, default=True, wired=True,
+                     desc="Starship prompt colours: the palette block in ~/.config/starship.toml (the prompt follows the theme; takes effect at the next prompt)"),
     "vscode": dict(os=ALL_OS, default=False, wired=False,
                    desc="VS Code colour-theme extension in ~/.vscode/extensions (then pick it: Preferences: Color Theme)"),
     "hyprland": dict(os=["linux"], default=False, wired=True,
@@ -286,6 +288,8 @@ def app_detected(app: str, env: Env) -> bool:
         return bool(which("code")) or (env.home / ".vscode").exists()
     if app == "osc-shell":
         return any((env.home / f).exists() for f in (".bashrc", ".zshrc"))
+    if app == "starship":
+        return bool(which("starship")) or (env.xdg / "starship.toml").exists()
     exe = {"hyprland": "Hyprland", "hyprlock": "hyprlock", "waybar": "waybar", "wofi": "wofi"}[app]
     folder = {"hyprland": "hypr", "hyprlock": "hypr", "waybar": "waybar", "wofi": "wofi"}[app]
     return bool(which(exe)) or (env.xdg / folder).exists()
@@ -439,6 +443,7 @@ APP_HELP = {
     "vscode": ("VS Code is not installed (no `code` command and no ~/.vscode)",
                "install VS Code and make sure `code` is on PATH, then re-run"),
     "osc-shell": ("no ~/.bashrc or ~/.zshrc exists", "start bash or zsh once so the file exists, then re-run"),
+    "starship": ("starship is not installed and there is no ~/.config/starship.toml", "install it with mise (`mise install starship`) and run install.ps1 / bootstrap.sh, then re-run"),
     "hyprland": ("Hyprland is not installed", "this target is for the Arch desktop; skip it elsewhere"),
     "hyprlock": ("Hyprlock is not installed", "this target is for the Arch desktop; skip it elsewhere"),
     "waybar": ("Waybar is not installed", "this target is for the Arch desktop; skip it elsewhere"),
@@ -623,6 +628,18 @@ def apply_ghostty(env, tid, t):
     return out
 
 
+def apply_starship(env, tid, t):
+    """Write the theme's palette into the managed block of ~/.config/starship.toml (layout and the rest are untouched)."""
+    path = env.xdg / "starship.toml"
+    text = path.read_text(encoding="utf-8") if path.exists() else (REPO / "starship" / "starship.toml").read_text(encoding="utf-8")
+    a, b = text.find(R.STARSHIP_BEGIN), text.find(R.STARSHIP_END)
+    if not 0 <= a < b:
+        raise Skip(f"{path} has no managed palette block (it is not the repo's prompt config), so it was left untouched",
+                   "install the repo's config first (install.ps1 on Windows, bootstrap.sh on Linux), then re-run")
+    new = text[:a] + R.STARSHIP_BEGIN + "\n" + R.render_starship(t) + "\n" + text[b:]
+    return [write_text(env, path, new), "next       the new colours show at your next prompt"]
+
+
 def apply_osc(env, tid, t):
     script = env.xdg / "dotfiles" / "theme.sh"
     out = [write_text(env, script, R.render_osc(t))]
@@ -662,7 +679,7 @@ def _simple(rel_dir, filename, renderer, next_msg=None):
 
 APPLIERS = {
     "windows-terminal": apply_windows_terminal, "herdr": apply_herdr, "ghostty": apply_ghostty,
-    "osc-shell": apply_osc, "vscode": apply_vscode,
+    "osc-shell": apply_osc, "vscode": apply_vscode, "starship": apply_starship,
     "hyprland": _simple("hypr", "theme.conf", R.render_hyprland, "next       run `hyprctl reload` to see the new border colours"),
     "hyprlock": _simple("hypr", "hyprlock-theme.conf", R.render_hyprlock),
     "waybar": _simple("waybar", "theme.css", R.render_css),

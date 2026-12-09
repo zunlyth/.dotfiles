@@ -10,6 +10,7 @@ foreground = "#e0def4"             # text
 cursor = "#e0def4"                 # the official themes use #524f67, which is hard to see on base
 selection_background = "#403d52"   # highlight med
 surface = "#1f1d2e"
+pill = "#26233a"                   # prompt pill background (the preset's `overlay`)
 muted = "#6e6a86"
 comment = "#6e6a86"
 string = "#f6c177"                 # strings are gold in the editor (the terminal green is pine)
