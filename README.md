@@ -48,6 +48,7 @@ you can also ask it for extra tools later (`add-tool`). Details: [`AGENTS.md`](A
 | The recommended set, no questions about what | `.\setup.ps1 default` |
 | To see what exists and what is installed | `.\setup.ps1 list` (add `--json` for agents) |
 | Offline / from a USB stick | set `DOTFILES_LOCAL=<folder>` before `get.ps1` / `get.sh` |
+| A reproducible install | set `DOTFILES_REF=<tag or commit>` before `get.ps1` / `get.sh` (default is `main`) |
 | Everything step by step | see *Fresh machine* below |
 
 ### Git identity
@@ -57,6 +58,19 @@ Your git name and email are **never stored in this repo**. `install.ps1` / `boot
 (aliases, LFS, `init.defaultBranch`), and ask for the identity if the machine has none. Skip the
 prompt with `-GitName` / `-GitEmail` (Windows) or `--git-name` / `--git-email` (Linux), or skip git
 entirely with `-SkipGit`.
+
+### If something goes wrong
+
+Every script says what it is doing, and when a step fails it says **why** and **how to fix it**, then
+ends with a "Finished" summary and the path of a log file (`%LOCALAPPDATA%\dotfiles-logs\` on Windows,
+`~/.local/state/dotfiles-logs/` on Linux). To see what your machine is missing before installing anything:
+
+```powershell
+.\setup.ps1 doctor        # mise, Python, git, internet, PowerShell 7, Windows Terminal, herdr, VS Code...
+```
+
+A step that cannot run because something is not installed (for example Windows Terminal) is reported as
+**skipped** with the fix, not as a failure; install the missing piece and re-run, finished steps are skipped.
 
 ### Updating and undoing
 
@@ -193,6 +207,13 @@ SysMain and Search are untouched.
 The backup of prior values is machine state and lives outside the repo at
 `%LOCALAPPDATA%\dotfiles-backups\telemetry\backup.json`; `Apply.ps1` refuses to run while
 one exists, so the original state is never overwritten.
+
+## Keeping personal data out
+
+The repo is public, so CI (`.github/workflows/check.yml`) runs `scripts/check-privacy.py` on every push: no
+email addresses (except placeholders), browser/profile dumps, tokens or git identity. To run it before each
+commit too: `git config core.hooksPath .githooks`. Add your own words (your name, work domains) to a local,
+git-ignored `.privacy-denylist` (one per line) and the check fails if they ever appear.
 
 ## What this repo deliberately does NOT contain
 

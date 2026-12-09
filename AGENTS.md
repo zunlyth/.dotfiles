@@ -6,8 +6,12 @@ This repo can set up a machine (Windows, Linux, macOS) with one tool: `setup.py`
 
 ## Protocol (always in this order)
 
+0. **Check the prerequisites** - run `python setup.py doctor --json`. Each entry has a `status`
+   (`ok`, `warn`, `missing`), what a missing one `impact`s and the `fix`. Tell the user what is
+   missing (mise, PowerShell 7, Windows Terminal, internet...) and offer the fix; do not install
+   things they did not agree to.
 1. **Discover** - run `python setup.py list --json` (or `.\setup.ps1 list --json`).
-   It returns the OS, every theme, font, tool and app with `installed` / `detected` /
+   It returns the OS, `prerequisites`, every theme, font, tool and app with `installed` / `detected` /
    `available_here` flags, the `default` selection, and a `questions` array.
 2. **Ask the user** - put each entry of `questions` to them (one message is fine), showing
    the choices and the default. Do not guess answers for them. If they just want the
@@ -16,8 +20,10 @@ This repo can set up a machine (Windows, Linux, macOS) with one tool: `setup.py`
    - default mode: `python setup.py default --dry-run --json`
    - custom mode:  `python setup.py custom --theme <id|none> --apps <ids> --fonts <ids> --tools <ids> --add-tools <names> --dry-run --json`
 4. **Get a clear yes** from the user for that exact plan.
-5. **Apply** - run the same command with `--yes` instead of `--dry-run`. Report each action's
-   result; `failed > 0` means some action failed (the rest still ran).
+5. **Apply** - run the same command with `--yes` instead of `--dry-run`. Every action ends as
+   `ok`, `skipped` (something it needs is missing - the message includes the fix, e.g. "Windows
+   Terminal is not installed") or `failed` (the plain-language reason is in `result`). Report all three
+   to the user, with the `log` path from the JSON; `failed > 0` means some action failed (the rest still ran).
 
 Never pass `--yes` before step 4. Without `--yes` and without a terminal, `setup.py`
 refuses to apply (exit code 3), so a forgotten confirmation is safe.
@@ -69,7 +75,12 @@ Ask which systems it should apply to if it is not obviously cross-platform.
 - To rehearse without changing the machine, add `--dry-run`; to test applies, use a throwaway
   folder with the hidden `--sandbox <dir>` option (all writes land under it).
 - Do not run the Linux scripts inside WSL unless the user asked for that: WSL has its own setup.
-- Exit codes: 0 ok, 1 an action failed, 2 bad usage, 3 plan not confirmed.
+- Exit codes: 0 ok (skips are not failures), 1 an action failed, 2 bad usage, 3 plan not confirmed.
+- Logs: every run writes a log (`%LOCALAPPDATA%\dotfiles-logs\` on Windows, `~/.local/state/dotfiles-logs/`
+  elsewhere: `setup-*.log`, `get-*.log`, `install-*.log`, `bootstrap-*.log`) and prints its path. When
+  something fails, read the log before guessing.
+- Before committing anything in this repo run `python scripts/check-privacy.py --staged` (CI runs the
+  full check): no emails, profile dumps, tokens or git identity may ever be committed.
 
 ## Fresh machine (no git, mise or Python yet)
 
@@ -82,10 +93,11 @@ Windows:  powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm h
 Linux:    curl -fsSL https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.sh | bash -s -- list --json
 ```
 
-They download the repo (no git), install mise, then run `setup.ps1` / `setup.sh`, which use mise's
-Python 3.12 (mise fetches it on first use; the system Python is only a fallback). Set
-`DOTFILES_LOCAL=<folder>` to copy the repo from disk instead of downloading (offline). The URLs
-work only once the repo is pushed to GitHub.
+They print four numbered steps (get the repo, mise, Python 3.12 through mise, run setup), say plainly
+why and how to fix anything that fails, write a log, and end with a "Finished" banner. They download the
+repo (no git), install mise, then run `setup.ps1` / `setup.sh`, which use mise's Python 3.12 (mise fetches
+it on first use; the system Python is only a fallback). Set `DOTFILES_LOCAL=<folder>` to copy the repo from
+disk instead of downloading (offline) and `DOTFILES_REF=<tag|branch|commit>` to pin a version.
 
 Afterwards the per-OS config step is still separate: `.\install.ps1` (Windows) or
 `./bootstrap/bootstrap.sh` (Linux). Offer it to the user; do not run it unasked.
