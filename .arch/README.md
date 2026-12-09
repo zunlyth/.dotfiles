@@ -42,8 +42,8 @@ yay -S ghostty-bin brave-nightly-bin
 
 1. **Clone this repository**
    ```bash
-   git clone https://github.com/yourusername/arch-dotfiles.git
-   cd arch-dotfiles
+   git clone https://github.com/zunlyth/.dotfiles.git
+   cd .dotfiles/.arch
    ```
 
 2. **Deploy configurations**
@@ -53,6 +53,13 @@ yay -S ghostty-bin brave-nightly-bin
    cp -r waybar ~/.config/
    cp -r wofi ~/.config/
    cp -r ghostty ~/.config/
+   ```
+
+## ⚑ Themes
+
+`hypr/theme.conf` holds the colours of the window borders and shadow (SoftBlue by default) and is sourced by `hyprland.conf`. Switch it with the shared installer: `./setup.sh custom --theme <id> --apps hyprland --yes` (see `../themes/`).
+
+Waybar and Wofi import their colours from Omarchy's theme folder (`../omarchy/current/theme/*.css`), and Hyprlock keeps its own colour block, so those three are not driven by `setup.py`; `setup.py --apps waybar,wofi,hyprlock` only generates standalone files you can point them at.
 
 ## ✔ License
 
