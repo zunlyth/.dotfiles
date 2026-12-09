@@ -1,7 +1,9 @@
-# Rose Pine prompt for Starship (one-line pills, Rose Pine palette).
-# Source: the "Rose Pine" preset v1.0 by "presets" on Stellar, https://stellar.a3chron.dev/presets/rose-pine
-# Colours: Rose Pine (https://rosepinetheme.com, MIT). The preset page states no licence for the file itself.
-# Needs a Nerd Font (see themes/fonts.toml). It has no [custom] modules, so it runs no commands.
+# Prompt for Starship: username, directory, git branch/status, language and time pills.
+# Layout: the "Rose Pine" preset v1.0 by "presets" on Stellar, https://stellar.a3chron.dev/presets/rose-pine
+# (the preset page states no licence for the file itself; it has no [custom] modules, so it runs no commands).
+# Colours come from the active theme (themes/<id>/colors.toml): the palette block below is written by
+# render.py / setup.py (`setup.py custom --theme <id> --apps starship`); default UltraDark. Needs a Nerd Font.
+# The prompt symbol (second line) is nf-md-flash, a lightning bolt.
 
 "$schema" = 'https://starship.rs/config-schema.json'
 
@@ -25,19 +27,21 @@ $scala\
 $conda\
 $python\
 $time\n  \
-[󱞪](fg:iris) \
+[󱐋](fg:iris) \
 """
 
-palette = "rose-pine"
+# >>> palette (render.py) >>>
+palette = "theme"
 
-[palettes.rose-pine]
-overlay = '#26233a'
-love = '#eb6f92'
-gold = '#f6c177'
-rose = '#ebbcba'
-pine = '#31748f'
-foam = '#9ccfd8'
-iris = '#c4a7e7'
+[palettes.theme]
+overlay = '#2A2A2A'
+love = '#F07178'
+gold = '#FFD47B'
+rose = '#89DFFB'
+pine = '#C3E69B'
+foam = '#83A8FF'
+iris = '#C992EA'
+# <<< palette (render.py) <<<
 
 [directory]
 format = "[](fg:overlay)[ $path ]($style)[](fg:overlay) "

@@ -39,7 +39,7 @@ refuses to apply (exit code 3), so a forgotten confirmation is safe.
 
 - **themes** (`themes/<id>/colors.toml`): `ultradark`, `softblue`, `tokyonight`, `rosepine`. One theme per run, or `none`. A theme may limit itself with a
   `scope` list in its colors.toml (none do today); other apps are then skipped with a note.
-- **apps** (where the theme goes): `windows-terminal`, `herdr`, `ghostty`, `osc-shell`, `vscode`,
+- **apps** (where the theme goes): `windows-terminal`, `herdr`, `ghostty`, `osc-shell`, `starship` (the prompt colours), `vscode`,
   `hyprland`, `hyprlock`, `waybar`, `wofi`. Each has an `os` list in `list --json`; apps not
   available on this OS are skipped with a note. `wired: false` apps (vscode, hyprland, hyprlock,
   waybar, wofi) only get generated files - tell the user the `next` line printed for each.
