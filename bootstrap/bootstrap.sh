@@ -80,7 +80,16 @@ link() { # link <repo-relative source> <target> <label>
 add_block() { # add_block <rc file> <marker id> <line>  (idempotent, marker-delimited)
   local rc="$1" id="$2" line="$3"
   [ -f "$rc" ] || return 0
-  if grep -qF ">>> dotfiles: $id >>>" "$rc"; then say "ok" "$id already in $rc"; return; fi
+  local begin="# >>> dotfiles: $id >>>" end="# <<< dotfiles: $id <<<" current tmp
+  if grep -qF "$begin" "$rc"; then
+    # already there: leave it alone when identical, otherwise update it in place (so improvements reach old machines)
+    current="$(awk -v b="$begin" -v e="$end" '$0==b{f=1;next} $0==e{f=0} f' "$rc")"
+    if [ "$current" = "$line" ]; then say "ok" "$id already in $rc"; return; fi
+    if [ "$DRY" -eq 1 ]; then say "would" "update $id in $rc"; return; fi
+    tmp="$(mktemp)"
+    NEW="$line" awk -v b="$begin" -v e="$end" '$0==b{print; print ENVIRON["NEW"]; skip=1; next} $0==e{skip=0} !skip' "$rc" > "$tmp" && cat "$tmp" > "$rc"
+    rm -f "$tmp"; say "updated" "$id in $rc"; return
+  fi
   if [ "$DRY" -eq 1 ]; then say "would" "add $id to $rc"; return; fi
   { printf '\n# >>> dotfiles: %s >>>\n%s\n# <<< dotfiles: %s <<<\n' "$id" "$line" "$id"; } >> "$rc"
   say "added" "$id -> $rc"
@@ -128,8 +137,9 @@ git_setup() {
 }
 
 zsh_setup() {
-  # zsh-autosuggestions (grey suggestion from history, accepted with Right arrow or Ctrl+Space) and
-  # zsh-syntax-highlighting. Cloned with git; sourced from ~/.zshrc with the highlighter LAST, as it requires.
+  # zsh-completions (completion definitions for many more commands), zsh-autosuggestions (grey suggestion from
+  # history, accepted with Right arrow or Ctrl+Space) and zsh-syntax-highlighting. Cloned with git; sourced from
+  # ~/.zshrc with the highlighter LAST, as it requires. Completion is case-insensitive with an arrow-key menu.
   local base="$HOME/.local/share/zsh/plugins" spec name url
   echo "[ zsh ]"
   if ! command -v zsh >/dev/null 2>&1; then
@@ -138,7 +148,9 @@ zsh_setup() {
   if ! command -v git >/dev/null 2>&1; then
     say "skipped" "zsh plugins are cloned with git, which is not installed"; return 0
   fi
-  for spec in "zsh-autosuggestions=https://github.com/zsh-users/zsh-autosuggestions"               "zsh-syntax-highlighting=https://github.com/zsh-users/zsh-syntax-highlighting"; do
+  for spec in "zsh-completions=https://github.com/zsh-users/zsh-completions" \
+              "zsh-autosuggestions=https://github.com/zsh-users/zsh-autosuggestions" \
+              "zsh-syntax-highlighting=https://github.com/zsh-users/zsh-syntax-highlighting"; do
     name="${spec%%=*}"; url="${spec#*=}"
     if [ -d "$base/$name/.git" ]; then
       say "ok" "$name already cloned"
@@ -151,8 +163,12 @@ zsh_setup() {
     fi
   done
   local block
-  block='# completion, then autosuggestions (history first), then syntax highlighting (must stay last)
+  block='# completions (the extra definitions must be on fpath BEFORE compinit), then autosuggestions
+# (history first), then syntax highlighting (must stay last)
+fpath=("$HOME/.local/share/zsh/plugins/zsh-completions/src" $fpath)
 if ! command -v compdef >/dev/null 2>&1; then autoload -Uz compinit && compinit; fi
+zstyle ":completion:*" menu select
+zstyle ":completion:*" matcher-list "m:{a-zA-Z}={A-Za-z}"
 ZSH_AUTOSUGGEST_STRATEGY=(history completion)
 [ -r "$HOME/.local/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && source "$HOME/.local/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
 bindkey "^ " autosuggest-accept
