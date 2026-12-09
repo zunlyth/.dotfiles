@@ -147,6 +147,31 @@ public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, UIntPtr wP
     [void][Win32.NativeMethods]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r)
 }
 
+function Initialize-HerdrShell {
+    # herdr starts panes with $SHELL and, on Windows, falls back to Windows PowerShell 5.1, which never reads the
+    # PowerShell 7 profile (no mise PATH, no starship, no PSReadLine setup). Point it at pwsh with a managed block.
+    $cfg = Join-Path $appData 'herdr\config.toml'
+    if (-not (Test-Path $cfg)) { Write-Host '      skipped    herdr pane shell (no herdr config yet)'; return }
+    if (-not (Get-Command pwsh -ErrorAction Ignore)) {
+        Write-Host '      skipped    herdr pane shell (PowerShell 7 is not installed yet; re-run after .\setup.ps1 default)'; return
+    }
+    $begin = '# >>> windows shell (install.ps1) >>>'
+    $end   = '# <<< windows shell (install.ps1) <<<'
+    $block = "$begin`n[terminal]`ndefault_shell = `"pwsh`"`n$end`n"
+    $text  = (Get-Content -Path $cfg -Raw) -replace "`r`n", "`n"
+    $rx    = [regex]::new('(?s)' + [regex]::Escape($begin) + '.*?' + [regex]::Escape($end) + "`n?")
+    $rest  = $rx.Replace($text, '')
+    if ($rest -match '(?m)^\[terminal\]') {
+        Write-Warning "herdr config already has its own [terminal] table: set  default_shell = `"pwsh`"  there yourself ($cfg)"; return
+    }
+    $new = if ($rx.IsMatch($text)) { $rx.Replace($text, { param($m) $block }, 1) } else { $text.TrimEnd("`n") + "`n`n" + $block }
+    if ($new -eq $text) { Write-Host '      unchanged  herdr panes already start PowerShell 7'; return }
+    Backup-Existing $cfg
+    [IO.File]::WriteAllText($cfg, $new, (New-Object Text.UTF8Encoding $false))   # no BOM: herdr parses TOML
+    $changed.Add('herdr pane shell')
+    Write-Host "      set        herdr panes now start PowerShell 7 -> $cfg"
+}
+
 function Test-GitConfigValue {
     # True when the [user] section of $File already has a non-empty $Key (no git needed).
     param([string]$File, [string]$Key)
@@ -245,6 +270,7 @@ Install-Config (Join-Path $repo 'mise\extract-git-full.py')    (Join-Path $homeD
 if (-not $SkipGit) { Initialize-GitConfig }
 Install-Config (Join-Path $repo 'powershell\Microsoft.PowerShell_profile.ps1') (Join-Path $docs 'PowerShell\Microsoft.PowerShell_profile.ps1') 'pwsh profile'
 Install-Config (Join-Path $repo 'herdr\config.toml')           (Join-Path $appData 'herdr\config.toml') 'herdr config.toml'
+Initialize-HerdrShell
 Install-Config (Join-Path $repo 'starship\starship.toml')      (Join-Path $homeDir '.config\starship.toml') 'starship.toml (prompt)'
 Install-Config (Join-Path $repo 'gh\config.yml')               (Join-Path $appData 'GitHub CLI\config.yml') 'gh config.yml'
 Install-ClaudeSettings

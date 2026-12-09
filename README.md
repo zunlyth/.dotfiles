@@ -89,7 +89,7 @@ replaced is backed up under `%LOCALAPPDATA%\dotfiles-backups\<time>` (Windows) o
 | `powershell/Microsoft.PowerShell_profile.ps1` | `~/Documents/PowerShell/Microsoft.PowerShell_profile.ps1` | mise activation + guarded herdr auto-launch |
 | `git/.gitconfig` | included from `~/.gitconfig` (never copied over it) | `init.defaultBranch=main`, `core.autocrlf=input`, 10 aliases, LFS filters. No name/email: asked per machine |
 | `claude/settings.json.template` | `~/.claude/settings.json` | `DISABLE_UPDATES=1` (mise owns the version) + Git Bash path for the Bash tool |
-| `herdr/config.toml` | `%APPDATA%\herdr\config.toml` | herdr preferences |
+| `herdr/config.toml` | `%APPDATA%\herdr\config.toml` | herdr preferences. On Windows `install.ps1` also sets `[terminal] default_shell = "pwsh"` so herdr panes run PowerShell 7 and load your profile (without it herdr falls back to Windows PowerShell 5.1: no mise, no starship) |
 | `gh/config.yml` | `%APPDATA%\GitHub CLI\config.yml` | gh preferences and aliases (no credentials) |
 | `bootstrap/mise.ps1` | — | Install mise from the official release, SHA-256 verified |
 | `bootstrap/install-tools.ps1` | — | `mise install`, reshim, user env vars |
