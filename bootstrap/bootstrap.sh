@@ -127,6 +127,39 @@ git_setup() {
   else echo "  warning: git identity incomplete. Run: git config --global user.name \"Your Name\"; git config --global user.email you@example.com" >&2; fi
 }
 
+zsh_setup() {
+  # zsh-autosuggestions (grey suggestion from history, accepted with Right arrow or Ctrl+Space) and
+  # zsh-syntax-highlighting. Cloned with git; sourced from ~/.zshrc with the highlighter LAST, as it requires.
+  local base="$HOME/.local/share/zsh/plugins" spec name url
+  echo "[ zsh ]"
+  if ! command -v zsh >/dev/null 2>&1; then
+    say "skipped" "zsh is not installed (install it with: ./setup.sh custom --packages zsh --yes)"; return 0
+  fi
+  if ! command -v git >/dev/null 2>&1; then
+    say "skipped" "zsh plugins are cloned with git, which is not installed"; return 0
+  fi
+  for spec in "zsh-autosuggestions=https://github.com/zsh-users/zsh-autosuggestions"               "zsh-syntax-highlighting=https://github.com/zsh-users/zsh-syntax-highlighting"; do
+    name="${spec%%=*}"; url="${spec#*=}"
+    if [ -d "$base/$name/.git" ]; then
+      say "ok" "$name already cloned"
+    elif [ "$DRY" -eq 1 ]; then
+      say "would" "git clone --depth 1 $url -> $base/$name"
+    else
+      mkdir -p "$base"
+      if git clone --depth 1 -q "$url" "$base/$name"; then say "cloned" "$name -> $base/$name"
+      else say "FAILED" "could not clone $name (network or proxy?); re-run to retry"; return 0; fi
+    fi
+  done
+  local block
+  block='# completion, then autosuggestions (history first), then syntax highlighting (must stay last)
+if ! command -v compdef >/dev/null 2>&1; then autoload -Uz compinit && compinit; fi
+ZSH_AUTOSUGGEST_STRATEGY=(history completion)
+[ -r "$HOME/.local/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh" ] && source "$HOME/.local/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"
+bindkey "^ " autosuggest-accept
+[ -r "$HOME/.local/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ] && source "$HOME/.local/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"'
+  add_block "$HOME/.zshrc" "zsh-plugins" "$block"
+}
+
 prereqs() {
   # What this script cannot fix by itself: what is missing, what it affects, how to fix it.
   echo "[ prerequisites ]"
@@ -173,6 +206,9 @@ if command -v ghostty >/dev/null 2>&1; then
 fi
 
 echo "[ shell ]"
+if command -v zsh >/dev/null 2>&1 && [ ! -f "$HOME/.zshrc" ]; then
+  if [ "$DRY" -eq 1 ]; then say "would" "create an empty ~/.zshrc (zsh is installed but has none)"; else : > "$HOME/.zshrc"; say "created" "~/.zshrc"; fi
+fi
 # mise tool paths must be on PATH even for non-interactive shells
 add_block "$HOME/.bashrc" "mise-path" 'export PATH="$HOME/.local/bin:$PATH"'
 add_block "$HOME/.bashrc" "mise"      'eval "$(mise activate bash)"'
@@ -187,6 +223,8 @@ add_block "$HOME/.zshrc"  "ultradark"  "$THEME_LINE"
 # prompt + smarter cd; both come from mise (Linux/macOS tools), so guard on presence
 add_block "$HOME/.bashrc" "prompt"     'command -v starship >/dev/null && eval "$(starship init bash)"; command -v zoxide >/dev/null && eval "$(zoxide init bash)"'
 add_block "$HOME/.zshrc"  "prompt"     'command -v starship >/dev/null && eval "$(starship init zsh)"; command -v zoxide >/dev/null && eval "$(zoxide init zsh)"'
+
+zsh_setup
 
 if [ "$INSTALL" -eq 1 ]; then
   echo "[ tools ]"
