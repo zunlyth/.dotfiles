@@ -37,8 +37,8 @@ refuses to apply (exit code 3), so a forgotten confirmation is safe.
 
 ## Selections
 
-- **themes** (`themes/<id>/colors.toml`): `ultradark`, `softblue`, `tokyonight`, `rosepine`. One theme per run, or `none`. A theme with a `scope`
-  (rosepine: terminal apps only) is skipped for other apps, with a note.
+- **themes** (`themes/<id>/colors.toml`): `ultradark`, `softblue`, `tokyonight`, `rosepine`. One theme per run, or `none`. A theme may limit itself with a
+  `scope` list in its colors.toml (none do today); other apps are then skipped with a note.
 - **apps** (where the theme goes): `windows-terminal`, `herdr`, `ghostty`, `osc-shell`, `vscode`,
   `hyprland`, `hyprlock`, `waybar`, `wofi`. Each has an `os` list in `list --json`; apps not
   available on this OS are skipped with a note. `wired: false` apps (vscode, hyprland, hyprlock,
@@ -47,6 +47,9 @@ refuses to apply (exit code 3), so a forgotten confirmation is safe.
   `git`, `zsh`, `obsidian`, `brave`, `godot`. `setup.py` picks the first manager the OS has (winget; apt, pacman, dnf,
   zypper, flatpak; brew) and installs through `mise bootstrap packages apply`. Already-installed apps (including
   Microsoft Store ones) are skipped. A package manager may ask for administrator/sudo rights: tell the user.
+  winget is not on every Windows install (LTSC, or App Installer missing/broken): `setup.py` only counts it when
+  `winget --version` works; otherwise the app is skipped with the fix and its vendor download link (`download` in
+  packages.toml). Do not assume Chocolatey or scoop; this setup uses mise and winget only.
   Flag: `--packages <ids>`. `default` installs only those marked `default_on` for this OS.
 - **fonts** (`themes/fonts.toml`): `caskaydia-cove`, `caskaydia-mono`, `jetbrains-mono`, `0xproto`.
   Downloaded from the Nerd Fonts release and SHA-256 verified (`--no-verify` only if the user asks).

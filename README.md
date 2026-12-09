@@ -155,7 +155,7 @@ Tools needs an elevated install; mise cannot do it).
 ./bootstrap/bootstrap.sh --install   # ...then mise install
 ```
 
-`bootstrap.sh` also sets up **zsh** when it is installed: autosuggestions (a grey suggestion from your history, accepted with Right arrow or Ctrl+Space) and syntax highlighting, cloned into `~/.local/share/zsh/plugins` and sourced from `~/.zshrc`. Install zsh itself with `./setup.sh custom --packages zsh --yes`. (In PowerShell the equivalent is already on: PSReadLine predictions.)
+`bootstrap.sh` also sets up **zsh** when it is installed: autocomplete for many more commands (zsh-completions, case-insensitive with an arrow-key menu), autosuggestions (a grey suggestion from your history, accepted with Right arrow or Ctrl+Space) and syntax highlighting, cloned into `~/.local/share/zsh/plugins` and sourced from `~/.zshrc`. Re-running it updates that block in place. Install zsh itself with `./setup.sh custom --packages zsh --yes`. (In PowerShell the equivalent is already on: PSReadLine predictions.)
 
 Windows-only tools in `mise/config.toml` carry `os = ["windows"]`, so the same file works everywhere. `dev` jumps to `/opt` on Linux and `~/code` elsewhere: a `[shell_alias]` in mise for bash/zsh/fish, a function in the PowerShell profile (mise emits no aliases for pwsh).
 
