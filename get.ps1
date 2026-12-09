@@ -1,12 +1,12 @@
 # One-line entry point for a Windows machine with NOTHING installed (no git, mise or Python).
 #
-#   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.ps1 | iex"
+#   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.ps1 | iex"
 #
 # Works in the Windows PowerShell 5.1 that ships with Windows (no PowerShell 7 needed).
 # With arguments for setup.py (use the scriptblock form so they are passed through):
 #
-#   powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.ps1))) custom"
-#   powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.ps1))) list --json"
+#   powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.ps1))) custom"
+#   powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.ps1))) list --json"
 #
 # What it does:
 #   1. downloads this repo as a zip (no git needed) to ~\code\dotfiles
@@ -45,7 +45,7 @@ if (Test-Path (Join-Path $dest 'setup.py')) {
                 Copy-Item -Recurse -Destination $dest
         } else {
             $zip = Join-Path $tmp 'dotfiles.zip'
-            Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/zunlyth/dotfiles/archive/refs/heads/$branch.zip" -OutFile $zip
+            Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/zunlyth/.dotfiles/archive/refs/heads/$branch.zip" -OutFile $zip
             Expand-Archive -Path $zip -DestinationPath (Join-Path $tmp 'x') -Force
             $root = Get-ChildItem (Join-Path $tmp 'x') -Directory | Select-Object -First 1
             Move-Item -Path $root.FullName -Destination $dest

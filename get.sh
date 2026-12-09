@@ -2,12 +2,12 @@
 # One-line entry point for a Linux/macOS machine with NOTHING installed (no git, mise or Python).
 # Needs only curl (or a copy of the repo) and tar.
 #
-#   curl -fsSL https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.sh | bash
 #
 # With arguments for setup.py:
 #
-#   curl -fsSL https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.sh | bash -s -- custom
-#   curl -fsSL https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.sh | bash -s -- list --json
+#   curl -fsSL https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.sh | bash -s -- custom
+#   curl -fsSL https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.sh | bash -s -- list --json
 #
 # What it does:
 #   1. downloads this repo as a tarball (no git needed) to ~/code/dotfiles
@@ -33,7 +33,7 @@ else
   if [ -n "${DOTFILES_LOCAL:-}" ]; then
     (cd "$DOTFILES_LOCAL" && tar --exclude=.git --exclude=__pycache__ -cf - .) | tar -xf - -C "$DEST"
   else
-    curl -fsSL "https://github.com/zunlyth/dotfiles/archive/refs/heads/$BRANCH.tar.gz" \
+    curl -fsSL "https://github.com/zunlyth/.dotfiles/archive/refs/heads/$BRANCH.tar.gz" \
       | tar -xzf - -C "$DEST" --strip-components=1
   fi
 fi

@@ -17,7 +17,7 @@ Applies the UltraDark Windows Terminal setup from this repo.
 Or straight from GitHub (PowerShell 7):
 
 ```powershell
-irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/terminal-config/psprofile.ps1 | iex
+irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/terminal-config/psprofile.ps1 | iex
 ```
 
 What it does to Windows Terminal's `settings.json` (always backed up to `settings.json.bak-<time>` first):

@@ -32,11 +32,11 @@
 
 .PARAMETER ThemeSource
     Source settings file or URL (default: ..\windows-terminal\settings.json next to
-    this script, else the copy in github.com/zunlyth/dotfiles).
+    this script, else the copy in github.com/zunlyth/.dotfiles).
 
 .EXAMPLE
     .\terminal-config\psprofile.ps1
-    irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/terminal-config/psprofile.ps1 | iex
+    irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/terminal-config/psprofile.ps1 | iex
 #>
 [CmdletBinding()]
 param(
@@ -47,7 +47,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$rawBase = 'https://raw.githubusercontent.com/zunlyth/dotfiles/main'
+$rawBase = 'https://raw.githubusercontent.com/zunlyth/.dotfiles/main'
 
 # --- Terminal-Icons ----------------------------------------------------------
 if (-not $SkipIcons) {

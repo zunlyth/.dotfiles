@@ -11,12 +11,12 @@ plan (themes, fonts, tools) and asks before changing anything.
 
 ```powershell
 # Windows - works in the PowerShell that ships with Windows
-powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.ps1 | iex"
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.ps1 | iex"
 ```
 
 ```bash
 # Linux / macOS
-curl -fsSL https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.sh | bash
+curl -fsSL https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.sh | bash
 ```
 
 Then apply the shell / git / mise configs (each backs up whatever it replaces and asks for
@@ -33,7 +33,7 @@ cd ~/code/dotfiles && ./bootstrap/bootstrap.sh --dry-run   # Linux: preview firs
 
 Using Claude Code, Codex, Cursor or another coding agent? Paste this prompt:
 
-> Set up my machine from https://github.com/zunlyth/dotfiles. Read `AGENTS.md` in that repo and
+> Set up my machine from https://github.com/zunlyth/.dotfiles. Read `AGENTS.md` in that repo and
 > follow it: run `list --json`, ask me what to install (theme, fonts, tools, apps), show me the
 > plan, and only apply it after I say yes. Ask me for my git name and email; never invent them.
 
@@ -113,7 +113,7 @@ The one-liner at the top does the first part for you (it runs in the Windows Pow
 ships with Windows). To pass arguments to it, use the scriptblock form:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.ps1))) custom"
+powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.ps1))) custom"
 ```
 
 On Linux/macOS add `-s -- custom` after `bash`. The URLs work once the repo is pushed to GitHub.

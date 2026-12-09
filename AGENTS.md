@@ -78,8 +78,8 @@ and follow the protocol above (the default with no arguments is `default`, which
 plan and asks before changing anything):
 
 ```
-Windows:  powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.ps1))) list --json"
-Linux:    curl -fsSL https://raw.githubusercontent.com/zunlyth/dotfiles/main/get.sh | bash -s -- list --json
+Windows:  powershell -ExecutionPolicy Bypass -c "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.ps1))) list --json"
+Linux:    curl -fsSL https://raw.githubusercontent.com/zunlyth/.dotfiles/main/get.sh | bash -s -- list --json
 ```
 
 They download the repo (no git), install mise, then run `setup.ps1` / `setup.sh`, which use mise's
