@@ -68,6 +68,16 @@ function la { Get-ChildItem | Format-Table -AutoSize }
 function uptime { (Get-Uptime).ToString() }
 #endregion
 
+#region prompt (starship)
+# The Rose Pine prompt from starship/starship.toml: username, directory, git branch/status, language and time
+# pills. Loads only where starship is installed (mise tool `starship`) and the session is interactive, so
+# scripts and a machine without starship are not affected. Needs a Nerd Font in the terminal.
+if ((Get-Command starship -ErrorAction Ignore) -and $Host.Name -eq 'ConsoleHost' -and
+    -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected) {
+    Invoke-Expression (& starship init powershell)
+}
+#endregion
+
 #region herdr (auto-launch)
 # Opens herdr (the terminal workspace manager) automatically in a new terminal.
 # `herdr` launches or attaches to the persistent session, so a second terminal

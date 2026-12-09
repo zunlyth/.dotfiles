@@ -16,10 +16,10 @@ powershell = { version = "latest", os = ["windows"] }   # PowerShell 7; setup.py
 pnpm = "latest"
 python = "3.12.15"
 rust = "stable"
+starship = "latest"   # the Rose Pine prompt (starship/starship.toml) in PowerShell, bash and zsh
 lazydocker = { version = "latest", os = ["linux", "macos"] }
 lazygit = { version = "latest", os = ["linux", "macos"] }
 sonar-scanner-cli = { version = "latest", os = ["linux", "macos"] }
-starship = { version = "latest", os = ["linux", "macos"] }
 trivy = { version = "0.73.0", os = ["linux", "macos"] }
 zoxide = { version = "latest", os = ["linux", "macos"] }
 

@@ -245,6 +245,7 @@ Install-Config (Join-Path $repo 'mise\extract-git-full.py')    (Join-Path $homeD
 if (-not $SkipGit) { Initialize-GitConfig }
 Install-Config (Join-Path $repo 'powershell\Microsoft.PowerShell_profile.ps1') (Join-Path $docs 'PowerShell\Microsoft.PowerShell_profile.ps1') 'pwsh profile'
 Install-Config (Join-Path $repo 'herdr\config.toml')           (Join-Path $appData 'herdr\config.toml') 'herdr config.toml'
+Install-Config (Join-Path $repo 'starship\starship.toml')      (Join-Path $homeDir '.config\starship.toml') 'starship.toml (prompt)'
 Install-Config (Join-Path $repo 'gh\config.yml')               (Join-Path $appData 'GitHub CLI\config.yml') 'gh config.yml'
 Install-ClaudeSettings
 
