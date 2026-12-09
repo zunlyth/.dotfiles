@@ -5,7 +5,7 @@ Two modes, same engine:
 
   python setup.py default            # sensible defaults for this OS (shows a plan, asks first)
   python setup.py custom             # interactive: pick theme, fonts, tools, apps
-  python setup.py custom --theme softblue --fonts jetbrains-mono,0xproto --tools all --apps herdr,vscode --yes
+  python setup.py custom --theme softblue --fonts jetbrains-mono,0xproto --packages vscode,raycast --tools all --apps herdr,vscode --yes
 
 Everything an agent needs is machine-readable:
 
@@ -291,6 +291,123 @@ def app_detected(app: str, env: Env) -> bool:
     return bool(which(exe)) or (env.xdg / folder).exists()
 
 
+# --------------------------------------------------------------------------- packages (system package managers via mise)
+ECHO = True          # stream the output of long commands (winget, mise install...); off in --json mode
+MANAGER_ORDER = {"windows": ["winget", "scoop", "choco"], "macos": ["brew-cask", "brew"],
+                 "linux": ["apt", "pacman", "dnf", "zypper", "flatpak"]}
+MANAGER_COMMAND = {"winget": "winget", "scoop": "scoop", "choco": "choco", "brew": "brew", "brew-cask": "brew",
+                   "apt": "apt-get", "pacman": "pacman", "dnf": "dnf", "zypper": "zypper", "flatpak": "flatpak"}
+MANAGER_FIX = {
+    "windows": "install winget (App Installer, https://github.com/microsoft/winget-cli/releases) or scoop (https://scoop.sh), then re-run",
+    "macos": "install Homebrew (https://brew.sh), then re-run",
+    "linux": "install apt, pacman, dnf, zypper or flatpak support for your distribution, then re-run"}
+
+
+def run_logged(cmd: list[str], env: dict | None = None) -> tuple[int, str]:
+    """Run a command, streaming its output to the screen and the log. Returns (exit code, last output line)."""
+    LOG.info("running: " + " ".join(cmd))
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+                         encoding="utf-8", errors="replace")
+    last = ""
+    for line in p.stdout:
+        line = line.rstrip()
+        if len(line.strip()) <= 1:          # spinner and blank lines
+            continue
+        last = line.strip()
+        LOG.info("  | " + line)
+        if ECHO:
+            print("      " + line)
+    return p.wait(), last
+
+
+def packages_catalog() -> dict:
+    p = REPO / "packages.toml"
+    return load_toml(p) if p.exists() else {}
+
+
+def manager_available(m: str) -> bool:
+    return bool(which(MANAGER_COMMAND[m]))
+
+
+def package_known_for_os(entry: dict) -> bool:
+    return any(m in entry for m in MANAGER_ORDER[SYSTEM])
+
+
+def package_ref(entry: dict) -> str | None:
+    """`manager:id` for the first manager of this OS that has an id in the entry AND exists on this machine."""
+    for m in MANAGER_ORDER[SYSTEM]:
+        if m in entry and manager_available(m):
+            return f"{m}:{entry[m]}"
+    return None
+
+
+def packages_state(refs: list[str]) -> dict[str, str] | None:
+    """installed/missing per `manager:id`, from `mise bootstrap packages status --json` on a throwaway config."""
+    if not refs or not which("mise"):
+        return None
+    try:
+        with tempfile.TemporaryDirectory(prefix="dotfiles-pkgs-") as td:
+            tdp = Path(td)
+            (tdp / "mise.toml").write_text("[bootstrap.packages]\n" + "".join(f'"{r}" = "latest"\n' for r in refs), encoding="utf-8")
+            (tdp / "global.toml").write_text("", encoding="utf-8")
+            e = os.environ.copy()
+            e["MISE_GLOBAL_CONFIG_FILE"] = str(tdp / "global.toml")
+            e["MISE_TRUSTED_CONFIG_PATHS"] = str(tdp)
+            r = subprocess.run(["mise", "-C", str(tdp), "bootstrap", "packages", "status", "--json"],
+                               capture_output=True, text=True, env=e, timeout=180)
+            data = json.loads(r.stdout)
+        return {f"{mgr}:{pkg['package']}": pkg.get("state", "") for mgr, info in data.items() for pkg in info.get("packages", [])}
+    except Exception as ex:
+        LOG.warn(f"could not read the package status: {ex!r}")
+        return None
+
+
+_winget_text: list[str] = []
+
+
+def _winget_installed_text() -> str:
+    """One `winget list` for the whole run (it is slow), lower-cased. Empty if winget is unusable."""
+    if not _winget_text:
+        try:
+            r = subprocess.run(["winget", "list", "--accept-source-agreements", "--disable-interactivity"],
+                               capture_output=True, text=True, timeout=120, encoding="utf-8", errors="replace")
+            _winget_text.append((r.stdout or "").lower() if r.returncode == 0 else "")
+        except Exception as ex:
+            LOG.warn(f"winget list failed: {ex!r}")
+            _winget_text.append("")
+    return _winget_text[0]
+
+
+def package_installed(ref: str, entry: dict, state: dict | None) -> bool | None:
+    """True / False / None (unknown). mise's status misses some Windows Store (MSIX) apps, so double-check
+    with the entry's `check` command and with `winget list` itself (matching the whole id, so
+    Microsoft.PowerShell does not match Microsoft.PowerShell.Preview)."""
+    if state and state.get(ref) == "installed":
+        return True
+    chk = entry.get("check")
+    if chk and which(chk):
+        return True
+    if ref.startswith("winget:") and which("winget"):
+        pid = ref.split(":", 1)[1].lower()
+        if re.search(r"(?:^|[\s\\])" + re.escape(pid) + r"(?=[\s_]|$)", _winget_installed_text(), re.M):
+            return True
+    return None if state is None else False
+
+
+def install_package(env: "Env", ref: str) -> list[str]:
+    if not which("mise"):
+        raise Skip("mise is not installed, so packages cannot be installed through it", MISE_FIX[SYSTEM])
+    if env.sandbox:
+        return [f"sandbox    would run: mise bootstrap packages apply --yes {ref}"]
+    if subprocess.run(["mise", "bootstrap", "packages", "--help"], capture_output=True).returncode != 0:
+        raise Skip("this mise is too old for `mise bootstrap packages`", "update it with: mise self-update")
+    code, last = run_logged(["mise", "bootstrap", "packages", "apply", "--yes", ref])
+    if code != 0:
+        raise RuntimeError(f"mise could not install {ref} (exit code {code}): {last}. A package manager may need an elevated "
+                           "(administrator/sudo) terminal; the full output is in the log")
+    return [f"installed  {ref}"]
+
+
 # --------------------------------------------------------------------------- prerequisites
 # What to tell the user when an app is not there: (why it is missing, how to fix it).
 APP_HELP = {
@@ -351,6 +468,11 @@ def check_prereqs(env: Env, need_network: bool = False) -> list[dict]:
     add("git", "git", "ok" if git else "warn", git or "not found",
         "" if git else "updating with `git pull` and the git identity step need it", "" if git else
         ("install it: `mise install github:git-for-windows/git`" if SYSTEM == "windows" else "install git with your package manager"))
+
+    managers = [m for m in MANAGER_ORDER[SYSTEM] if manager_available(m)]
+    add("package-manager", "system package manager", "ok" if managers else "warn",
+        ", ".join(dict.fromkeys(MANAGER_COMMAND[m] for m in managers)) or "none found",
+        "" if managers else "apps from packages.toml (VS Code, Raycast, ...) cannot be installed", "" if managers else MANAGER_FIX[SYSTEM])
 
     if need_network:
         try:
@@ -635,6 +757,23 @@ def build_plan(sel: dict, env: Env, cat: dict, detect_only: bool, verify: bool):
         fams = ", ".join(fonts[i]["family"] for i in fids)
         actions.append(Action("font", ",".join(fids), f"download + install {archive} ({fams}), SHA-256 {'verified' if verify else 'NOT verified'}",
                               (lambda a=archive: install_archive(env, version, a, verify))))
+    refs: dict[str, str] = {}
+    for pid in sel.get("packages", []):
+        entry = cat["packages"][pid]
+        if not package_known_for_os(entry):
+            notes.append(f"skip package {pid}: packages.toml has no {SYSTEM} id for it")
+        elif (ref := package_ref(entry)) is None:
+            notes.append(f"skip package {pid}: no supported package manager found. Fix: {MANAGER_FIX[SYSTEM]}")
+        else:
+            refs[pid] = ref
+    state = packages_state(list(refs.values())) if refs else None
+    for pid, ref in refs.items():
+        if package_installed(ref, cat["packages"][pid], state):
+            notes.append(f"skip package {pid}: already installed")
+        else:
+            label = cat["packages"][pid]["name"].split(" (")[0]
+            actions.append(Action("package", pid, f"install {label} with {ref.split(':')[0]} ({ref})",
+                                  (lambda r=ref: install_package(env, r))))
     installed = mise_installed() if not env.sandbox else None
     for tool in sel["tools"]:
         meta = cat["tools"][tool]
@@ -667,8 +806,9 @@ def build_plan(sel: dict, env: Env, cat: dict, detect_only: bool, verify: bool):
 def _mise_install(name: str) -> list[str]:
     if not which("mise"):
         raise Skip("mise is not installed, so tools cannot be installed", MISE_FIX[SYSTEM])
-    LOG.info(f"running: mise install {name}")
-    subprocess.run(["mise", "install", name], env=mise_env(), check=True)
+    code, last = run_logged(["mise", "install", name], env=mise_env())
+    if code != 0:
+        raise RuntimeError(f"mise could not install {name} (exit code {code}): {last}")
     return [f"installed  {name}", "next       run install.ps1 / bootstrap.sh to sync mise/config.toml into ~/.config/mise"]
 
 
@@ -703,13 +843,14 @@ def add_tool(name: str, version: str, oses: list[str] | None, dry_run: bool, ins
 # --------------------------------------------------------------------------- selections / questions
 def catalog(env: Env) -> dict:
     version, fonts = fonts_catalog()
-    return {"themes": themes(), "fonts": fonts, "fonts_version": version, "tools": tools_catalog()}
+    return {"themes": themes(), "fonts": fonts, "fonts_version": version, "tools": tools_catalog(), "packages": packages_catalog()}
 
 
 def defaults(cat: dict, env: Env) -> dict:
     return {"theme": DEFAULT_THEME if DEFAULT_THEME in cat["themes"] else next(iter(cat["themes"])),
             "fonts": [i for i, f in cat["fonts"].items() if SYSTEM in f.get("default_on", [])],
             "tools": [i for i, t in cat["tools"].items() if SYSTEM in t["os"]],
+            "packages": [i for i, e in cat["packages"].items() if SYSTEM in e.get("default_on", [])],
             "apps": [a for a, m in APPS.items() if SYSTEM in m["os"] and m["default"]],
             "add_tools": []}
 
@@ -722,6 +863,11 @@ def list_json(cat: dict, env: Env) -> dict:
                 "installed": font_installed(env, f), "used_by": f.get("used_by", [])} for i, f in cat["fonts"].items()]
     tools_j = [{"id": i, "spec": t["spec"], "os": t["os"], "available_here": SYSTEM in t["os"], "default": i in d["tools"],
                 "installed": None if inst is None else i in inst} for i, t in cat["tools"].items()]
+    pk_state = None if env.sandbox else packages_state([r for e in cat["packages"].values() if (r := package_ref(e))])
+    packages_j = [{"id": i, "name": e["name"], "available_here": package_known_for_os(e), "manager": (package_ref(e) or "").split(":")[0] or None,
+                   "ref": package_ref(e), "default": i in d["packages"],
+                   "installed": package_installed(package_ref(e), e, pk_state) if package_ref(e) else None}
+                  for i, e in cat["packages"].items()]
     apps_j = [{"id": a, "description": m["desc"], "os": m["os"], "available_here": SYSTEM in m["os"], "default": a in d["apps"],
                "detected": app_detected(a, env) if SYSTEM in m["os"] else False, "wired": m["wired"]} for a, m in APPS.items()]
     questions = [
@@ -731,13 +877,15 @@ def list_json(cat: dict, env: Env) -> dict:
          "default": d["apps"], "flag": "--apps", "note": "unwired apps only get generated files; see each description"},
         {"id": "fonts", "type": "multi", "prompt": "Install which Nerd Fonts?", "choices": [f["id"] for f in fonts_j],
          "default": d["fonts"], "flag": "--fonts"},
+        {"id": "packages", "type": "multi", "prompt": "Install which apps with the system package manager (winget / apt / flatpak / brew)?",
+         "choices": [p["id"] for p in packages_j if p["available_here"]], "default": d["packages"], "flag": "--packages"},
         {"id": "tools", "type": "multi", "prompt": "Install which tools (via mise)?", "choices": [t["id"] for t in tools_j if t["available_here"]],
          "default": d["tools"], "flag": "--tools"},
         {"id": "add_tools", "type": "free-text-list", "prompt": "Any other tools to add? (mise registry names or backend ids like github:owner/repo)",
          "default": [], "flag": "--add-tools"},
     ]
     return {"os": SYSTEM, "sandbox": bool(env.sandbox), "prerequisites": check_prereqs(env),
-            "themes": themes_j, "fonts": fonts_j, "tools": tools_j, "apps": apps_j,
+            "themes": themes_j, "fonts": fonts_j, "packages": packages_j, "tools": tools_j, "apps": apps_j,
             "default": d, "questions": questions,
             "protocol": "Ask the user the questions, run `custom ... --dry-run --json`, show the plan, and only after they agree run the same command with --yes."}
 
@@ -785,6 +933,8 @@ def interactive(cat, env):
     avail_apps = [a for a, m in APPS.items() if SYSTEM in m["os"]]
     apps = ask_many("Apply the theme to", avail_apps, d["apps"]) if theme else []
     fonts = ask_many("Nerd Fonts to install", list(cat["fonts"]), d["fonts"])
+    pk_ids = [i for i, e in cat["packages"].items() if package_known_for_os(e)]
+    packages = ask_many("Apps to install with the system package manager", pk_ids, [p for p in d["packages"] if p in pk_ids]) if pk_ids else []
     tools = ask_many("Tools to install via mise", [i for i, x in cat["tools"].items() if SYSTEM in x["os"]], [])
     extra = []
     while True:
@@ -792,7 +942,7 @@ def interactive(cat, env):
         if not n:
             break
         extra.append(n)
-    return {"theme": theme, "fonts": fonts, "tools": tools, "apps": apps, "add_tools": extra}
+    return {"theme": theme, "fonts": fonts, "packages": packages, "tools": tools, "apps": apps, "add_tools": extra}
 
 
 # --------------------------------------------------------------------------- main
@@ -892,7 +1042,7 @@ def main(argv=None) -> int:
         sp.add_argument("--json", action="store_true", help="machine-readable output")
         sp.add_argument("--no-verify", action="store_true", help="skip SHA-256 verification of font downloads")
         if name == "custom":
-            for f, h in (("--theme", "theme id or none"), ("--apps", "app ids"), ("--fonts", "font ids"), ("--tools", "tool ids"),
+            for f, h in (("--theme", "theme id or none"), ("--apps", "app ids"), ("--fonts", "font ids"), ("--packages", "app ids from packages.toml"), ("--tools", "tool ids"),
                          ("--add-tools", "extra tool names to add to mise/config.toml")):
                 sp.add_argument(f, help=h)
     at = sub.add_parser("add-tool", help="add a tool to mise/config.toml and install it")
@@ -903,6 +1053,8 @@ def main(argv=None) -> int:
     at.add_argument("--no-install", action="store_true")
     args = p.parse_args(argv)
 
+    global ECHO
+    ECHO = not getattr(args, "json", False)
     env = Env(args.sandbox)
     if args.cmd is None:
         p.print_help()
@@ -968,7 +1120,7 @@ def main(argv=None) -> int:
         return 0
     if args.cmd == "default":
         return run_selection(args, defaults(cat, env), env, cat, detect_only=True)
-    given = [args.theme, args.apps, args.fonts, args.tools, args.add_tools]
+    given = [args.theme, args.apps, args.fonts, args.packages, args.tools, args.add_tools]
     if all(v is None for v in given):
         try:
             if not sys.stdin.isatty():
@@ -987,6 +1139,7 @@ def main(argv=None) -> int:
         sel = {"theme": theme,
                "apps": parse_list(args.apps, list(APPS), d["apps"], "app"),
                "fonts": parse_list(args.fonts, list(cat["fonts"]), d["fonts"], "font"),
+               "packages": parse_list(args.packages, list(cat["packages"]), d["packages"], "package"),
                "tools": parse_list(args.tools, list(cat["tools"]), d["tools"], "tool"),
                "add_tools": [x.strip() for x in (args.add_tools or "").split(",") if x.strip()]}
     return run_selection(args, sel, env, cat, detect_only=False)

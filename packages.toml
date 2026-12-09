@@ -1,0 +1,72 @@
+# Apps installed with the system's package manager, through `mise bootstrap packages`
+# (winget on Windows; apt / pacman / dnf / zypper / flatpak on Linux; brew on macOS).
+#
+# One entry per app, one id per manager. `setup.py` picks the FIRST manager of the OS that is
+# installed on the machine (order: winget, scoop, choco | brew-cask, brew | apt, pacman, dnf,
+# zypper, flatpak) and installs it with `mise bootstrap packages apply <manager>:<id>`.
+# `default_on` lists the systems where `setup.py default` installs it; everything else is
+# opt-in:  setup.py custom --packages vscode,zsh --yes
+#
+# Add your own with the same shape; ids are what each manager calls the package
+# (find them with `winget search <name>`, `apt search`, `flatpak search`, ...).
+
+[vscode]
+name        = "Visual Studio Code"
+winget      = "Microsoft.VisualStudioCode"
+brew-cask   = "visual-studio-code"
+flatpak     = "com.visualstudio.code"
+check       = "code"
+default_on  = ["windows"]
+
+[windows-terminal]
+name        = "Windows Terminal"
+winget      = "Microsoft.WindowsTerminal"
+check       = "wt"
+default_on  = ["windows"]
+
+[raycast]
+name        = "Raycast (launcher; settings are exported by hand, see raycast/README.md)"
+winget      = "Raycast.Raycast"
+brew-cask   = "raycast"
+default_on  = ["windows", "macos"]
+
+[git]
+name        = "git"
+apt         = "git"
+pacman      = "git"
+dnf         = "git"
+zypper      = "git"
+brew        = "git"
+check       = "git"
+default_on  = []
+
+[zsh]
+name        = "zsh (autosuggestions and syntax highlighting are set up by bootstrap/bootstrap.sh)"
+apt         = "zsh"
+pacman      = "zsh"
+dnf         = "zsh"
+zypper      = "zsh"
+brew        = "zsh"
+check       = "zsh"
+default_on  = []
+
+[obsidian]
+name        = "Obsidian"
+winget      = "Obsidian.Obsidian"
+brew-cask   = "obsidian"
+flatpak     = "md.obsidian.Obsidian"
+default_on  = []
+
+[brave]
+name        = "Brave browser"
+winget      = "Brave.Brave"
+brew-cask   = "brave-browser"
+flatpak     = "com.brave.Browser"
+default_on  = []
+
+[godot]
+name        = "Godot engine"
+winget      = "GodotEngine.GodotEngine"
+brew-cask   = "godot"
+flatpak     = "org.godotengine.Godot"
+default_on  = []
