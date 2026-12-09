@@ -1,0 +1,90 @@
+{
+    "code-runner.executorMap": {
+        "cpp": "cd $dir && g++ $env:MSYS2/mingw64/include/glad/glad.c (Get-ChildItem -Path . -Filter *.cpp -Recurse).FullName -o main -lopengl32 -lfreeglut -lglu32 -lglew32 -lglfw3 -lgdi32 -lmingw32 && ./main"
+    },
+    "workbench.iconTheme": "symbols",
+    "editor.wordWrap": "on",
+    "java.completion.favoriteStaticMembers": [
+        "org.junit.Assert.*",
+        "org.junit.Assume.*",
+        "org.junit.jupiter.api.Assertions.*",
+        "org.junit.jupiter.api.Assumptions.*",
+        "org.junit.jupiter.api.DynamicContainer.*",
+        "org.junit.jupiter.api.DynamicTest.*",
+        "org.mockito.Mockito.*",
+        "org.mockito.ArgumentMatchers.*",
+        "org.mockito.Answers.*"
+    ],
+    "workbench.startupEditor": "none",
+    "html.format.contentUnformatted": "",
+    "files.associations": {
+        "*html": "html"
+    },
+    "emmet.triggerExpansionOnTab": true,
+    "emmet.useInlineCompletions": true,
+    "emmet.syntaxProfiles": {},
+    "editor.guides.bracketPairs": true,
+    "symbols.hidesExplorerArrows": false,
+    "editor.minimap.enabled": false,
+    "editor.minimap.autohide": "mouseover",
+    "workbench.editor.enablePreview": false,
+    "workbench.preferredDarkColorTheme": "AMOLED Black",
+    "editor.quickSuggestions": {
+        "strings": "inline"
+    },
+    "editor.mouseWheelZoom": true,
+    "security.promptForLocalFileProtocolHandling": false,
+    "code-runner.runInTerminal": true,
+    "C_Cpp.default.includePath": [
+        "${env:MSYS2}/mingw64/include/**"
+    ],
+    "glassit.alpha": 230,
+    "editor.linkedEditing": true,
+    "editor.cursorSmoothCaretAnimation": "on",
+    "files.autoSaveWhenNoErrors": true,
+    "workbench.editor.pinnedTabsOnSeparateRow": true,
+    "terminal.integrated.cursorStyle": "line",
+    "terminal.integrated.cursorStyleInactive": "line",
+    "chatgpt.lang": "en",
+    "workbench.navigationControl.enabled": false,
+    "editor.codeLensFontFamily": "0xProto Nerd Font",
+    "editor.fontFamily": "0xProto Nerd Font",
+    "editor.fontLigatures": true,
+    "editor.fontSize": 13,
+    "apc.parts.font.family": {
+        "sidebar": "0xProto Nerd Font"
+    },
+    "apc.font.family": "0xProto Nerd Font",
+    "apc.monospace.font.family": "0xProto Nerd Font",
+    "files.autoSave": "afterDelay",
+    "chat.commandCenter.enabled": false,
+    "liveServer.settings.donotShowInfoMsg": true,
+    "telemetry.telemetryLevel": "off",
+    "workbench.colorTheme": "Tokyo Night",
+    "security.allowedUNCHosts": [
+        "wsl.localhost"
+    ],
+    "terminal.integrated.defaultProfile.windows": "PowerShell",
+    "workbench.editorAssociations": {
+        "*.copilotmd": "vscode.markdown.preview.editor",
+        "*.svg": "default"
+    },
+    "workbench.secondarySideBar.defaultVisibility": "hidden",
+    "workbench.layoutControl.enabled": true,
+    "workbench.activityBar.compact": true,
+    "workbench.activityBar.autoHide": true,
+    "window.menuBarVisibility": "toggle",
+    "window.commandCenter": false,
+    "chat.editor.fontSize": 12,
+    "workbench.panel.showLabels": false,
+    "editor.indentSize": "tabSize",
+    "workbench.tree.renderIndentGuides": "always",
+    "workbench.browser.showInTitleBar": true,
+    "github.copilot.enable": {
+        "*": false,
+        "plaintext": false,
+        "markdown": false,
+        "scminput": false
+    },
+    "godotTools.lsp.serverPort": 6005
+}

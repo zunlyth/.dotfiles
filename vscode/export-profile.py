@@ -63,6 +63,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=HERE / "vscode-profile.code-profile")
     ap.add_argument("--name", default="vscode-profile")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--no-plain", action="store_true", help="do not write the readable settings.json / keybindings.json / extensions.txt / snippets/")
     args = ap.parse_args()
     ud = args.user_dir or user_dir()
 
@@ -110,6 +111,18 @@ def main() -> int:
         return 0
     args.out.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {args.out}")
+    if not args.no_plain:
+        # The .code-profile is JSON inside JSON inside JSON (hence the backslashes). These are the same
+        # data as plain files: readable, diff-able, and what you edit by hand.
+        out = args.out.parent
+        (out / "settings.json").write_text(json.dumps(kept, indent=4, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        if keybindings.exists():
+            (out / "keybindings.json").write_text(keybindings.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+        (out / "extensions.txt").write_text("".join(e["identifier"]["id"] + "\n" for e in extensions), encoding="utf-8", newline="\n")
+        for fname, content in snippets.items():
+            (out / "snippets").mkdir(exist_ok=True)
+            (out / "snippets" / fname).write_text(content, encoding="utf-8", newline="\n")
+        print(f"wrote readable copies next to it: settings.json, keybindings.json, extensions.txt, snippets/ ({out})")
     return 0
 
 
