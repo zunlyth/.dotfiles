@@ -54,7 +54,7 @@ def render_ghostty(t):
 
 
 def herdr_values(t):
-    return {"panel_bg": "reset", "sidebar_bg": t["background"],
+    return {"panel_bg": "reset", "sidebar_bg": "reset",     # "reset" = the terminal's own background, so transparency shows through
             "active_row_bg": t.get("surface", t["color8"]),
             "selection_bg": t["selection_background"], "accent": t["accent"],
             "red": t["color1"], "green": t["color2"]}

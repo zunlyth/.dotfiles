@@ -9,7 +9,7 @@ name = "terminal"
 
 [theme.custom]
 panel_bg = "reset"
-sidebar_bg = "#000000"
+sidebar_bg = "reset"
 active_row_bg = "#2A2A2A"
 selection_bg = "#9584B8"
 accent = "#C992EA"
