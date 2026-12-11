@@ -212,6 +212,12 @@ fi
 
 echo "[ configs ]"
 link "mise/config.toml" "$HOME/.config/mise/config.toml" "mise config.toml"
+# Running mise inside this repo would otherwise stop with "config files are not trusted".
+if [ "$DRY" -eq 0 ] && command -v mise >/dev/null 2>&1; then
+  mise trust "$REPO/mise/config.toml" >/dev/null 2>&1 || true
+  mise trust "$HOME/.config/mise/config.toml" >/dev/null 2>&1 || true
+  say "trusted" "mise config (repo and ~/.config/mise)"
+fi
 git_setup
 link "gh/config.yml"    "$HOME/.config/gh/config.yml"    "gh config.yml"
 link "starship/starship.toml" "$HOME/.config/starship.toml" "starship.toml"

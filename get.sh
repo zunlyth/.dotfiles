@@ -115,7 +115,13 @@ ok "$(last_line "$OUT")"
 
 # --- 4. setup.py ------------------------------------------------------------------------
 step 4 "Running setup: $*"
-bash "$DEST/setup.sh" "$@"
+# Under `curl ... | bash` stdin is the download, not the keyboard, so setup.py would never ask "Apply this plan?".
+# Give it the terminal back when there is one.
+if [ ! -t 0 ] && ( : </dev/tty ) 2>/dev/null; then
+  bash "$DEST/setup.sh" "$@" </dev/tty
+else
+  bash "$DEST/setup.sh" "$@"
+fi
 RC=$?
 log INFO "setup.sh exit code $RC"
 if [ "$RC" -eq 3 ]; then

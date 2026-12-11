@@ -267,6 +267,14 @@ Write-Host ''
 Write-Host '[ configs ]'
 Install-Config (Join-Path $repo 'mise\config.toml')            (Join-Path $homeDir '.config\mise\config.toml') 'mise config.toml'
 Install-Config (Join-Path $repo 'mise\extract-git-full.py')    (Join-Path $homeDir '.config\mise\extract-git-full.py') 'mise git extractor'
+# Running mise inside this repo would otherwise stop with "config files are not trusted".
+$miseExe = (Get-Command mise -ErrorAction Ignore).Source
+if (-not $miseExe) { $miseExe = Join-Path $localApp 'Programs\mise\bin\mise.exe' }
+if (Test-Path $miseExe) {
+    & $miseExe trust (Join-Path $repo 'mise\config.toml') *> $null
+    & $miseExe trust (Join-Path $homeDir '.config\mise\config.toml') *> $null
+    Write-Host '      trusted    mise config (repo and ~/.config/mise)'
+}
 if (-not $SkipGit) { Initialize-GitConfig }
 Install-Config (Join-Path $repo 'powershell\Microsoft.PowerShell_profile.ps1') (Join-Path $docs 'PowerShell\Microsoft.PowerShell_profile.ps1') 'pwsh profile'
 Install-Config (Join-Path $repo 'herdr\config.toml')           (Join-Path $appData 'herdr\config.toml') 'herdr config.toml'

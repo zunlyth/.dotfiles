@@ -44,6 +44,11 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
+# mise treats <repo>/mise/config.toml as a project config when it runs inside the repo and refuses it until it is
+# trusted. This repo is the user's own (or the one the installer just downloaded), so trust that one file for
+# every mise call made from here.
+_trusted = os.environ.get("MISE_TRUSTED_CONFIG_PATHS", "")
+os.environ["MISE_TRUSTED_CONFIG_PATHS"] = os.pathsep.join(p for p in (_trusted, str(REPO / "mise")) if p)
 SYSTEM = {"Windows": "windows", "Linux": "linux", "Darwin": "macos"}.get(platform.system(), "linux")
 ALL_OS = ["windows", "linux", "macos"]
 STAMP = datetime.now().strftime("%Y%m%d-%H%M%S")
